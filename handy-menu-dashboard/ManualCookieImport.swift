@@ -21,7 +21,7 @@ nonisolated enum ManualCookieImport {
                 "cp \"$DB\" \"$TMPDIR/hmd-gecko.sqlite\"",
                 "{ cp \"$DB-wal\" \"$TMPDIR/hmd-gecko.sqlite-wal\" 2>/dev/null || true; }",
                 "sqlite3 -separator $'\\t' \"$TMPDIR/hmd-gecko.sqlite\" " +
-                    "\"SELECT 'C', host, name, value, path FROM moz_cookies WHERE \(predicate)\" | pbcopy",
+                    "\"SELECT 'C', host, name, value, path FROM moz_cookies WHERE \(predicate) ORDER BY lastAccessed DESC\" | pbcopy",
                 "rm -f \"$TMPDIR\"/hmd-gecko.sqlite*"
             ].joined(separator: " && ")
 
@@ -46,7 +46,7 @@ nonisolated enum ManualCookieImport {
                     "\"SELECT value FROM meta WHERE key='version'\")\"",
                 "sqlite3 -separator $'\\t' \"$TMPDIR/hmd-chromium.sqlite\" " +
                     "\"SELECT 'C', host_key, name, value, path, hex(encrypted_value) FROM cookies " +
-                    "WHERE \(predicate)\"; } | pbcopy",
+                    "WHERE \(predicate) ORDER BY last_access_utc DESC\"; } | pbcopy",
                 "rm -f \"$TMPDIR/hmd-chromium.sqlite\""
             ].joined(separator: " && ")
 

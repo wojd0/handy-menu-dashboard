@@ -50,7 +50,7 @@ nonisolated struct ChromiumCookieStore {
 
         let predicate = CookieHarvest.DomainMatch.sqlWhereClause(filters, column: "host_key", freshness: Self.freshness)
         let rows = try snapshot.rows(
-            "SELECT host_key, name, value, path, encrypted_value FROM cookies WHERE \(predicate)"
+            "SELECT host_key, name, value, path, encrypted_value FROM cookies WHERE \(predicate) ORDER BY last_access_utc DESC"
         )
 
         let password = try safeStoragePassword()

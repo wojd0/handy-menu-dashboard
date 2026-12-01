@@ -4,6 +4,10 @@ import Testing
 
 @Suite("Gecko cookie store")
 struct GeckoCookieStoreTests {
+    static let createCookies = "CREATE TABLE moz_cookies (host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER,"
+        + " lastAccessed INTEGER DEFAULT 0)"
+    static let insertCookie = "INSERT INTO moz_cookies (host, name, value, path, expiry) VALUES"
+
     @Test func readsCookiesFromTheDefaultProfileFilteredByDomain() throws {
         let root = setupProfile()
 
@@ -81,13 +85,30 @@ struct GeckoCookieStoreTests {
         let selected = root.appending(path: "Profiles/work")
         try FileManager.default.createDirectory(at: selected, withIntermediateDirectories: true)
         SQLiteTestDatabase.create(at: selected.appending(path: "cookies.sqlite"), statements: [
-            "CREATE TABLE moz_cookies (host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER)",
-            "INSERT INTO moz_cookies VALUES ('.claude.ai', 'sessionKey', 'work', '/', 4102444800)"
+            Self.createCookies,
+            "\(Self.insertCookie) ('.claude.ai', 'sessionKey', 'work', '/', 4102444800)"
         ])
         let cookies = try GeckoCookieStore(profilesRoot: root).cookies(
             matching: [.contains("claude.ai")], profile: selected
         )
         #expect(cookies.map(\.value) == ["work"])
+    }
+
+    @Test func readsTheMostRecentlyUsedCookieFirstAndSkipsMillisecondExpiries() throws {
+        let profile = SQLiteTestDatabase.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let columns = "INSERT INTO moz_cookies (host, name, value, path, expiry, lastAccessed) VALUES"
+        SQLiteTestDatabase.create(at: profile.appending(path: "cookies.sqlite"), statements: [
+            "CREATE TABLE moz_cookies (host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER, lastAccessed INTEGER)",
+            "\(columns) ('claude.ai', 'sessionKey', 'stale', '/', 4102444800, 1)",
+            "\(columns) ('.claude.ai', 'sessionKey', 'fresh', '/', 4102444800, 3)",
+            "\(columns) ('.claude.ai', 'pendingLogin', 'expired', '/', 946684800000, 2)",
+            "\(columns) ('.claude.ai', 'lastActiveOrg', 'org', '/', 4102444800000, 2)"
+        ])
+
+        let cookies = try GeckoCookieStore(profilesRoot: profile).cookies(matching: [.exactOrSuffix("claude.ai")], profile: profile)
+
+        #expect(cookies.map(\.value) == ["fresh", "org", "stale"])
     }
 
     private func setupProfile() -> URL {
@@ -99,11 +120,11 @@ struct GeckoCookieStoreTests {
         try? ini.write(to: root.appending(path: "profiles.ini"), atomically: true, encoding: .utf8)
 
         SQLiteTestDatabase.create(at: profileDir.appending(path: "cookies.sqlite"), statements: [
-            "CREATE TABLE moz_cookies (host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER)",
-            "INSERT INTO moz_cookies VALUES ('.claude.ai', 'sessionKey', 'abc', '/', 4102444800)",
-            "INSERT INTO moz_cookies VALUES ('.example.com', 'other', 'xyz', '/', 4102444800)",
-            "INSERT INTO moz_cookies VALUES ('.cursor.com', 'WorkosCursorSessionToken', 'stale', '/', 946684800)",
-            "INSERT INTO moz_cookies VALUES ('cursor.com', 'WorkosCursorSessionToken', 'fresh', '/', 4102444800)"
+            Self.createCookies,
+            "\(Self.insertCookie) ('.claude.ai', 'sessionKey', 'abc', '/', 4102444800)",
+            "\(Self.insertCookie) ('.example.com', 'other', 'xyz', '/', 4102444800)",
+            "\(Self.insertCookie) ('.cursor.com', 'WorkosCursorSessionToken', 'stale', '/', 946684800)",
+            "\(Self.insertCookie) ('cursor.com', 'WorkosCursorSessionToken', 'fresh', '/', 4102444800)"
         ])
         return root
     }

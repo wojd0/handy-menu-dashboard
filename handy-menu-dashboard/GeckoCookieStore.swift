@@ -1,7 +1,8 @@
 import Foundation
 
 nonisolated struct GeckoCookieStore {
-    static let freshness = "(expiry = 0 OR expiry > CAST(strftime('%s', 'now') AS INTEGER))"
+    static let freshness = "(expiry = 0 OR expiry > CAST(strftime('%s', 'now') AS INTEGER) "
+        + "* CASE WHEN expiry > 100000000000 THEN 1000 ELSE 1 END)"
 
     let profilesRoot: URL
 
@@ -21,7 +22,7 @@ nonisolated struct GeckoCookieStore {
         defer { snapshot.close() }
 
         let predicate = CookieHarvest.DomainMatch.sqlWhereClause(filters, column: "host", freshness: Self.freshness)
-        let rows = try snapshot.rows("SELECT host, name, value, path FROM moz_cookies WHERE \(predicate)")
+        let rows = try snapshot.rows("SELECT host, name, value, path FROM moz_cookies WHERE \(predicate) ORDER BY lastAccessed DESC")
 
         return rows.compactMap { row in
             guard row.count == 4, let host = row[0].text, let name = row[1].text else { return nil }

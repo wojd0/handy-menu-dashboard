@@ -4,6 +4,10 @@ import Testing
 
 @Suite("Chromium cookie store")
 struct ChromiumCookieStoreTests {
+    static let createCookies = "CREATE TABLE cookies (host_key TEXT, name TEXT, value TEXT, path TEXT, encrypted_value BLOB,"
+        + " expires_utc INTEGER, last_access_utc INTEGER DEFAULT 0)"
+    static let insertCookie = "INSERT INTO cookies (host_key, name, value, path, encrypted_value, expires_utc) VALUES"
+
     @Test func listsNamedProfilesWithLastUsedFirstAndSkipsStaleEntries() throws {
         let root = SQLiteTestDatabase.makeDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -44,8 +48,8 @@ struct ChromiumCookieStoreTests {
         try FileManager.default.createDirectory(at: selected, withIntermediateDirectories: true)
         SQLiteTestDatabase.create(at: selected.appending(path: "Cookies"), statements: [
             "CREATE TABLE meta (key TEXT, value TEXT)",
-            "CREATE TABLE cookies (host_key TEXT, name TEXT, value TEXT, path TEXT, encrypted_value BLOB, expires_utc INTEGER)",
-            "INSERT INTO cookies VALUES ('github.com', 'user_session', 'work', '/', x'', 0)"
+            Self.createCookies,
+            "\(Self.insertCookie) ('github.com', 'user_session', 'work', '/', x'', 0)"
         ])
 
         let store = ChromiumCookieStore(
@@ -54,6 +58,28 @@ struct ChromiumCookieStoreTests {
         )
         let cookies = try store.cookies(matching: [.exactOrSuffix("github.com")], profile: selected)
         #expect(cookies.map(\.value) == ["work"])
+    }
+
+    @Test func readsTheMostRecentlyUsedCookieFirst() throws {
+        let root = setupUserData(lastUsed: "Default")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let selected = root.appending(path: "Profile 1")
+        try FileManager.default.createDirectory(at: selected, withIntermediateDirectories: true)
+        let columns = "INSERT INTO cookies (host_key, name, value, path, encrypted_value, expires_utc, last_access_utc) VALUES"
+        SQLiteTestDatabase.create(at: selected.appending(path: "Cookies"), statements: [
+            "CREATE TABLE meta (key TEXT, value TEXT)",
+            "CREATE TABLE cookies (host_key TEXT, name TEXT, value TEXT, path TEXT, encrypted_value BLOB, "
+                + "expires_utc INTEGER, last_access_utc INTEGER)",
+            "\(columns) ('github.com', 'user_session', 'stale', '/', x'', 0, 1)",
+            "\(columns) ('.github.com', 'user_session', 'fresh', '/', x'', 0, 2)"
+        ])
+
+        let store = ChromiumCookieStore(
+            userDataRoot: root, safeStorageService: "unused", safeStorageAccount: "unused",
+            safeStoragePassword: { "peanuts" }
+        )
+        let cookies = try store.cookies(matching: [.exactOrSuffix("github.com")], profile: selected)
+        #expect(cookies.map(\.value) == ["fresh", "stale"])
     }
 
     @Test func emptyProfileListThrows() throws {
@@ -122,12 +148,12 @@ struct ChromiumCookieStoreTests {
         SQLiteTestDatabase.create(at: profileDir.appending(path: "Cookies"), statements: [
             "CREATE TABLE meta (key TEXT, value TEXT)",
             "INSERT INTO meta VALUES ('version', '24')",
-            "CREATE TABLE cookies (host_key TEXT, name TEXT, value TEXT, path TEXT, encrypted_value BLOB, expires_utc INTEGER)",
-            "INSERT INTO cookies VALUES ('github.com', 'user_session', 'live', '/', x'', 0)",
-            "INSERT INTO cookies VALUES ('.example.com', 'other', 'nope', '/', x'', 0)",
-            "INSERT INTO cookies VALUES ('.cursor.com', 'a', 'stale', '/', x'', 12591158400000000)",
-            "INSERT INTO cookies VALUES ('.cursor.com', 'b', 'fresh', '/', x'', 15747091200000000)",
-            "INSERT INTO cookies VALUES ('cursor.com', 'c', 'session', '/', x'', 0)"
+            Self.createCookies,
+            "\(Self.insertCookie) ('github.com', 'user_session', 'live', '/', x'', 0)",
+            "\(Self.insertCookie) ('.example.com', 'other', 'nope', '/', x'', 0)",
+            "\(Self.insertCookie) ('.cursor.com', 'a', 'stale', '/', x'', 12591158400000000)",
+            "\(Self.insertCookie) ('.cursor.com', 'b', 'fresh', '/', x'', 15747091200000000)",
+            "\(Self.insertCookie) ('cursor.com', 'c', 'session', '/', x'', 0)"
         ])
         return root
     }

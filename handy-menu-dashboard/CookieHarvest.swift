@@ -67,7 +67,8 @@ nonisolated struct CookieHarvest: Equatable {
     }
 
     func sessionCookies(from cookies: [HTTPCookie]) -> [HTTPCookie]? {
-        let scoped = cookies.filter { domainMatch.matches($0.domain) }
+        var names = Set<String>()
+        let scoped = cookies.filter { domainMatch.matches($0.domain) && names.insert($0.name).inserted }
         guard sessionRule.isSatisfied(by: scoped) else { return nil }
         return scoped
     }

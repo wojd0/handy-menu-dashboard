@@ -65,6 +65,19 @@ struct CookieHarvestTests {
         #expect(harvest.sessionCookies(from: [cookie("NID", domain: ".google.com")]) == nil)
     }
 
+    @Test func aDuplicateCookieNameKeepsOnlyTheFirstCookie() {
+        let harvest = Provider.claude.harvest
+        let cookies = [
+            cookie("sessionKey", value: "fresh", domain: ".claude.ai"),
+            cookie("lastActiveOrg", value: "org", domain: ".claude.ai"),
+            cookie("sessionKey", value: "stale", domain: "claude.ai")
+        ]
+
+        let harvested = harvest.sessionCookies(from: cookies) ?? []
+
+        #expect(CookieHeader.header(from: harvested) == "sessionKey=fresh; lastActiveOrg=org")
+    }
+
     @Test func cookiesFromOtherDomainsAreNeverHarvested() {
         let harvest = Provider.claude.harvest
         let foreign = cookie("sessionKey", domain: ".example.com")
