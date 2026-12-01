@@ -70,6 +70,7 @@ struct ProviderSettingsCard<Service: UsageDisplaying, Extra: View>: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
     }
