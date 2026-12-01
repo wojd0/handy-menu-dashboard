@@ -27,6 +27,9 @@ struct HandyMenuDashboardApp: App {
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
+        .commands {
+            CommandGroup(replacing: .newItem) {}
+        }
     }
 }
 

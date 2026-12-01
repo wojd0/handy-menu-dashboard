@@ -5,16 +5,22 @@ enum SettingsWindow {
     static let id = "settings"
 
     static func open(with openWindow: OpenWindowAction) {
-        openWindow(id: id)
+        if existingWindow == nil {
+            openWindow(id: id)
+        }
 
         DispatchQueue.main.async {
             NSApplication.shared.activate(ignoringOtherApps: true)
 
-            let settingsWindow = NSApplication.shared.windows.first { window in
-                window.identifier?.rawValue.contains(id) == true || window.title == "Settings"
-            }
+            let settingsWindow = existingWindow
             settingsWindow?.makeKeyAndOrderFront(nil)
             settingsWindow?.orderFrontRegardless()
+        }
+    }
+
+    private static var existingWindow: NSWindow? {
+        NSApplication.shared.windows.first { window in
+            window.isVisible && (window.identifier?.rawValue.contains(id) == true || window.title == "Settings")
         }
     }
 }
