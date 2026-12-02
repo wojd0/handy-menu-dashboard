@@ -29,9 +29,9 @@ struct CookieAccessDetails: View {
                 Text("How your cookies are used")
                     .fontWeight(.semibold)
                 Text("Cookies are saved in your Keychain on this Mac "
-                    + "and used only to authenticate usage info refresh to given provider and fetch your usage.")
+                    + "and used only to authenticate usage info refresh with the given provider and fetch your usage.")
                     .foregroundStyle(.secondary)
-                Text("They do not leave this device except for these calls made given provider's API directly.")
+                Text("They do not leave this device except for these calls made directly to the given provider's API.")
                     .foregroundStyle(.secondary)
             }
 
