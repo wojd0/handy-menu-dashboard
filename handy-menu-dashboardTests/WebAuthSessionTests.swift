@@ -19,6 +19,16 @@ struct WebAuthSessionTests {
         #expect(await cookies(in: store).isEmpty)
     }
 
+    @Test func removingALegacyAccountClearsOnlyItsProviderDomainsInTheDefaultStore() async {
+        let store = WKWebsiteDataStore.nonPersistent()
+        await setCookie(makeCookie(name: "sessionKey", domain: ".claude.ai"), in: store)
+        await setCookie(makeCookie(name: "user_session", domain: ".github.com"), in: store)
+
+        await WebAuthSession.removeWebsiteData(for: .legacy(.claude), defaultStore: store)
+
+        #expect(await cookies(in: store).map(\.name) == ["user_session"])
+    }
+
     private func makeCookie(name: String, domain: String) -> HTTPCookie {
         HTTPCookie(properties: [
             .domain: domain,

@@ -7,25 +7,37 @@ protocol PreferenceStoring {
 
 extension UserDefaults: PreferenceStoring {}
 
+final class EphemeralPreferenceStore: PreferenceStoring {
+    private var storage: [String: Any] = [:]
+
+    func object(forKey defaultName: String) -> Any? {
+        storage[defaultName]
+    }
+
+    func set(_ value: Any?, forKey defaultName: String) {
+        storage[defaultName] = value
+    }
+}
+
 enum ProviderPreferences {
-    static let claudeUsagePoolKey = "claudeMenuBarBaseline"
-    static let antigravityUsagePoolKey = "antigravityMenuBarUsagePool"
-    static let antigravityPoolRangeKey = "antigravityMenuBarPoolRange"
+    nonisolated static let claudeUsagePoolKey = "claudeMenuBarBaseline"
+    nonisolated static let antigravityUsagePoolKey = "antigravityMenuBarUsagePool"
+    nonisolated static let antigravityPoolRangeKey = "antigravityMenuBarPoolRange"
 
-    static func isEnabled(_ provider: Provider, in store: any PreferenceStoring) -> Bool {
-        (store.object(forKey: provider.enabledKey) as? Bool) ?? false
+    static func isEnabled(_ account: AccountID, in store: any PreferenceStoring) -> Bool {
+        (store.object(forKey: account.enabledKey) as? Bool) ?? false
     }
 
-    static func hasEnabledChoice(_ provider: Provider, in store: any PreferenceStoring) -> Bool {
-        store.object(forKey: provider.enabledKey) is Bool
+    static func hasEnabledChoice(_ account: AccountID, in store: any PreferenceStoring) -> Bool {
+        store.object(forKey: account.enabledKey) is Bool
     }
 
-    static func setEnabled(_ value: Bool, for provider: Provider, in store: any PreferenceStoring) {
-        store.set(value, forKey: provider.enabledKey)
+    static func setEnabled(_ value: Bool, for account: AccountID, in store: any PreferenceStoring) {
+        store.set(value, forKey: account.enabledKey)
     }
 
-    static func displayMode(for provider: Provider, in store: any PreferenceStoring) -> MenuBarDisplayMode {
-        let stored = store.object(forKey: provider.displayModeKey)
+    static func displayMode(for account: AccountID, in store: any PreferenceStoring) -> MenuBarDisplayMode {
+        let stored = store.object(forKey: account.displayModeKey)
         if let rawValue = stored as? String, let mode = MenuBarDisplayMode(rawValue: rawValue) {
             return mode
         }
@@ -37,34 +49,34 @@ enum ProviderPreferences {
 
     static func setDisplayMode(
         _ value: MenuBarDisplayMode,
-        for provider: Provider,
+        for account: AccountID,
         in store: any PreferenceStoring
     ) {
-        store.set(value.rawValue, forKey: provider.displayModeKey)
+        store.set(value.rawValue, forKey: account.displayModeKey)
     }
 
-    static func hiddenUsageBars(for provider: Provider, in store: any PreferenceStoring) -> Set<String> {
-        Set((store.object(forKey: provider.hiddenUsageBarsKey) as? [String]) ?? [])
+    static func hiddenUsageBars(for account: AccountID, in store: any PreferenceStoring) -> Set<String> {
+        Set((store.object(forKey: account.hiddenUsageBarsKey) as? [String]) ?? [])
     }
 
-    static func setHiddenUsageBars(_ value: Set<String>, for provider: Provider, in store: any PreferenceStoring) {
-        store.set(value.isEmpty ? nil : value.sorted(), forKey: provider.hiddenUsageBarsKey)
+    static func setHiddenUsageBars(_ value: Set<String>, for account: AccountID, in store: any PreferenceStoring) {
+        store.set(value.isEmpty ? nil : value.sorted(), forKey: account.hiddenUsageBarsKey)
     }
 
-    static func claudeUsagePool(in store: any PreferenceStoring) -> ClaudeUsagePool {
-        guard let rawValue = store.object(forKey: claudeUsagePoolKey) as? String,
+    static func claudeUsagePool(for account: AccountID, in store: any PreferenceStoring) -> ClaudeUsagePool {
+        guard let rawValue = store.object(forKey: account.claudeUsagePoolKey) as? String,
               let usagePool = ClaudeUsagePool(rawValue: rawValue) else {
             return .usageLimit
         }
         return usagePool
     }
 
-    static func setClaudeUsagePool(_ value: ClaudeUsagePool, in store: any PreferenceStoring) {
-        store.set(value.rawValue, forKey: claudeUsagePoolKey)
+    static func setClaudeUsagePool(_ value: ClaudeUsagePool, for account: AccountID, in store: any PreferenceStoring) {
+        store.set(value.rawValue, forKey: account.claudeUsagePoolKey)
     }
 
-    static func antigravityUsagePool(in store: any PreferenceStoring) -> AntigravityUsagePool {
-        guard let stored = store.object(forKey: antigravityUsagePoolKey) as? [String: Any],
+    static func antigravityUsagePool(for account: AccountID, in store: any PreferenceStoring) -> AntigravityUsagePool {
+        guard let stored = store.object(forKey: account.antigravityUsagePoolKey) as? [String: Any],
               let name = stored["name"] as? String,
               let windowIDs = stored["windowIDs"] as? [String] else {
             return .mostUsed
@@ -72,26 +84,32 @@ enum ProviderPreferences {
         return .group(name: name, windowIDs: windowIDs)
     }
 
-    static func setAntigravityUsagePool(_ value: AntigravityUsagePool, in store: any PreferenceStoring) {
+    static func setAntigravityUsagePool(_ value: AntigravityUsagePool, for account: AccountID, in store: any PreferenceStoring) {
         switch value {
         case .mostUsed:
-            store.set(nil, forKey: antigravityUsagePoolKey)
+            store.set(nil, forKey: account.antigravityUsagePoolKey)
         case .group(let name, let windowIDs):
-            store.set(["name": name, "windowIDs": windowIDs], forKey: antigravityUsagePoolKey)
+            store.set(["name": name, "windowIDs": windowIDs], forKey: account.antigravityUsagePoolKey)
         }
     }
 
-    static func antigravityPoolRange(in store: any PreferenceStoring) -> AntigravityPoolRange {
-        guard let period = store.object(forKey: antigravityPoolRangeKey) as? String else { return .mostUsed }
+    static func antigravityPoolRange(for account: AccountID, in store: any PreferenceStoring) -> AntigravityPoolRange {
+        guard let period = store.object(forKey: account.antigravityPoolRangeKey) as? String else { return .mostUsed }
         return .period(period)
     }
 
-    static func setAntigravityPoolRange(_ value: AntigravityPoolRange, in store: any PreferenceStoring) {
+    static func setAntigravityPoolRange(_ value: AntigravityPoolRange, for account: AccountID, in store: any PreferenceStoring) {
         switch value {
         case .mostUsed:
-            store.set(nil, forKey: antigravityPoolRangeKey)
+            store.set(nil, forKey: account.antigravityPoolRangeKey)
         case .period(let period):
-            store.set(period, forKey: antigravityPoolRangeKey)
+            store.set(period, forKey: account.antigravityPoolRangeKey)
+        }
+    }
+
+    static func removeAll(for account: AccountID, provider: Provider, in store: any PreferenceStoring) {
+        for key in account.preferenceKeys(for: provider) {
+            store.set(nil, forKey: key)
         }
     }
 }

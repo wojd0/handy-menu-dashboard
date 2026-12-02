@@ -3,15 +3,24 @@ import WebKit
 
 struct ValidatingLoginView: View {
     let provider: Provider
+    let account: AccountID
     let authenticate: ([HTTPCookie]) async -> LoginOutcome
+    let onAuthenticated: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var flow: LoginFlow
     @State private var isLoading = true
     @State private var retryAttempt = 0
 
-    init(provider: Provider, authenticate: @escaping ([HTTPCookie]) async -> LoginOutcome) {
+    init(
+        provider: Provider,
+        account: AccountID,
+        onAuthenticated: @escaping () -> Void = {},
+        authenticate: @escaping ([HTTPCookie]) async -> LoginOutcome
+    ) {
         self.provider = provider
+        self.account = account
         self.authenticate = authenticate
+        self.onAuthenticated = onAuthenticated
         _flow = State(initialValue: LoginFlow(harvest: provider.harvest, authenticate: authenticate))
     }
 
@@ -41,11 +50,15 @@ struct ValidatingLoginView: View {
 
             ZStack {
                 ValidatingWebView(
+                    account: account,
                     harvest: provider.harvest,
                     flow: flow,
                     retryAttempt: retryAttempt,
                     isLoading: $isLoading,
-                    onAuthenticated: { dismiss() }
+                    onAuthenticated: {
+                        onAuthenticated()
+                        dismiss()
+                    }
                 )
 
                 if isLoading || flow.isValidating {
@@ -58,20 +71,15 @@ struct ValidatingLoginView: View {
 }
 
 struct ValidatingWebView: NSViewRepresentable {
+    let account: AccountID
     let harvest: CookieHarvest
     let flow: LoginFlow
     var retryAttempt: Int
     @Binding var isLoading: Bool
     let onAuthenticated: () -> Void
 
-    static func makeConfiguration() -> WKWebViewConfiguration {
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .default()
-        return configuration
-    }
-
     func makeNSView(context: Context) -> WKWebView {
-        let webView = WKWebView(frame: .zero, configuration: Self.makeConfiguration())
+        let webView = WKWebView(frame: .zero, configuration: WebAuthSession.makeConfiguration(for: account))
         webView.navigationDelegate = context.coordinator
         webView.customUserAgent = BrowserIdentity.userAgent
 

@@ -24,6 +24,7 @@ enum ClaudeUsagePool: String, CaseIterable, Identifiable {
 @Observable
 final class ClaudeService: UsageDisplaying {
     let provider = Provider.claude
+    let account: Account
 
     var reading: UsageReading { reading(for: resolvedUsagePool) }
 
@@ -46,7 +47,7 @@ final class ClaudeService: UsageDisplaying {
         get { storedUsagePool }
         set {
             storedUsagePool = newValue
-            ProviderPreferences.setClaudeUsagePool(newValue, in: preferences)
+            ProviderPreferences.setClaudeUsagePool(newValue, for: account.id, in: preferences)
         }
     }
 
@@ -167,14 +168,17 @@ final class ClaudeService: UsageDisplaying {
     }
 
     init(
+        account: Account? = nil,
         keychain: any KeychainStoring = KeychainStore(),
         dataLoader: @escaping UsageDataLoader = DefaultDataLoader.live,
         autoRefresh: Bool = true,
         preferences: any PreferenceStoring = UserDefaults.standard
     ) {
         self.preferences = preferences
-        storedUsagePool = ProviderPreferences.claudeUsagePool(in: preferences)
-        session = UsageSession(provider: .claude, keychain: keychain, preferences: preferences)
+        let account = account ?? .legacy(.claude)
+        self.account = account
+        storedUsagePool = ProviderPreferences.claudeUsagePool(for: account.id, in: preferences)
+        session = UsageSession(account: account, keychain: keychain, preferences: preferences)
         transport = UsageTransport(dataLoader: dataLoader)
         session.loadStoredCredential()
         if autoRefresh {
@@ -218,7 +222,7 @@ final class ClaudeService: UsageDisplaying {
         hasSession = false
         hasWeekly = false
         error = nil
-        await WebAuthSession.clearAllWebsiteData()
+        await WebAuthSession.clearAllWebsiteData(for: account.id)
     }
 
     func refresh() async {

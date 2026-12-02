@@ -4,6 +4,7 @@ import Observation
 @Observable
 final class CopilotService: UsageDisplaying {
     let provider = Provider.copilot
+    let account: Account
 
     var isEnabled: Bool {
         get { session.isEnabled }
@@ -78,12 +79,15 @@ final class CopilotService: UsageDisplaying {
     }
 
     init(
+        account: Account? = nil,
         keychain: any KeychainStoring = KeychainStore(),
         dataLoader: @escaping UsageDataLoader = DefaultDataLoader.live,
         autoRefresh: Bool = true,
         preferences: any PreferenceStoring = UserDefaults.standard
     ) {
-        session = UsageSession(provider: .copilot, keychain: keychain, preferences: preferences)
+        let account = account ?? .legacy(.copilot)
+        self.account = account
+        session = UsageSession(account: account, keychain: keychain, preferences: preferences)
         transport = UsageTransport(dataLoader: dataLoader, policy: .github)
         session.loadStoredCredential()
         if autoRefresh {
@@ -151,7 +155,7 @@ final class CopilotService: UsageDisplaying {
         creditsRemaining = 0
         isUnlimited = false
         error = nil
-        await WebAuthSession.clearAllWebsiteData()
+        await WebAuthSession.clearAllWebsiteData(for: account.id)
     }
 
     func refresh() async {

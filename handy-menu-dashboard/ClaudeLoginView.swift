@@ -3,6 +3,7 @@ import WebKit
 
 struct ClaudeLoginView: View {
     var claudeService: ClaudeService
+    var onAuthenticated: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var isLoading = true
 
@@ -19,9 +20,11 @@ struct ClaudeLoginView: View {
 
             ZStack {
                 ClaudeWebView(
+                    account: claudeService.accountID,
                     isLoading: $isLoading,
                     onCookiesExtracted: { cookies in
                         claudeService.saveCookies(cookies)
+                        onAuthenticated()
                         dismiss()
                     }
                 )
@@ -36,13 +39,12 @@ struct ClaudeLoginView: View {
 }
 
 struct ClaudeWebView: NSViewRepresentable {
+    let account: AccountID
     @Binding var isLoading: Bool
     var onCookiesExtracted: ([HTTPCookie]) -> Void
 
     func makeNSView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
-        let webView = WKWebView(frame: .zero, configuration: config)
+        let webView = WKWebView(frame: .zero, configuration: WebAuthSession.makeConfiguration(for: account))
         webView.navigationDelegate = context.coordinator
         webView.customUserAgent = BrowserIdentity.userAgent
         context.coordinator.observeCookies(in: webView)

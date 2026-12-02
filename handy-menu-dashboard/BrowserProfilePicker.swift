@@ -22,9 +22,8 @@ struct BrowserProfilePicker: View {
             .pickerStyle(.menu)
             .disabled(profiles.isEmpty)
             if let errorMessage {
-                Text(errorMessage).font(.caption).foregroundStyle(.secondary)
+                Text(errorMessage).foregroundStyle(.secondary)
                 Button("Allow Access to \(browser.displayName) Folder", action: chooseFolder)
-                    .font(.caption)
             }
         }
         .onAppear { loadProfiles(at: root) }

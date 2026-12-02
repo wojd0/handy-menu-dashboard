@@ -4,6 +4,7 @@ import Observation
 @Observable
 final class ChatGPTService: UsageDisplaying {
     let provider = Provider.chatgpt
+    let account: Account
 
     var isEnabled: Bool {
         get { session.isEnabled }
@@ -74,12 +75,15 @@ final class ChatGPTService: UsageDisplaying {
     }
 
     init(
+        account: Account? = nil,
         keychain: any KeychainStoring = KeychainStore(),
         dataLoader: @escaping UsageDataLoader = DefaultDataLoader.live,
         autoRefresh: Bool = true,
         preferences: any PreferenceStoring = UserDefaults.standard
     ) {
-        session = UsageSession(provider: .chatgpt, keychain: keychain, preferences: preferences)
+        let account = account ?? .legacy(.chatgpt)
+        self.account = account
+        session = UsageSession(account: account, keychain: keychain, preferences: preferences)
         transport = UsageTransport(dataLoader: dataLoader)
         session.loadStoredCredential()
         if autoRefresh {
@@ -140,7 +144,7 @@ final class ChatGPTService: UsageDisplaying {
         enforcementMode = nil
         limitMode = nil
         error = nil
-        await WebAuthSession.clearAllWebsiteData()
+        await WebAuthSession.clearAllWebsiteData(for: account.id)
     }
 
     func refresh() async {

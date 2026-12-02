@@ -1,21 +1,26 @@
 import SwiftUI
 
 struct ProviderLoginSheet: View {
-    let provider: Provider
-    let services: ServiceSet
+    let service: any UsageDisplaying
+    var onAuthenticated: () -> Void = {}
 
     var body: some View {
-        switch provider {
-        case .cursor:
-            CursorLoginView(cursorService: services.cursor)
-        case .copilot:
-            ValidatingLoginView(provider: .copilot) { await services.copilot.authenticate(with: $0) }
-        case .claude:
-            ClaudeLoginView(claudeService: services.claude)
-        case .chatgpt:
-            ValidatingLoginView(provider: .chatgpt) { await services.chatgpt.authenticate(with: $0) }
-        case .antigravity:
-            ValidatingLoginView(provider: .antigravity) { await services.antigravity.authenticate(with: $0) }
+        if let cursor = service as? CursorService {
+            CursorLoginView(cursorService: cursor, onAuthenticated: onAuthenticated)
+        } else if let copilot = service as? CopilotService {
+            ValidatingLoginView(provider: .copilot, account: copilot.accountID, onAuthenticated: onAuthenticated) {
+                await copilot.authenticate(with: $0)
+            }
+        } else if let claude = service as? ClaudeService {
+            ClaudeLoginView(claudeService: claude, onAuthenticated: onAuthenticated)
+        } else if let chatgpt = service as? ChatGPTService {
+            ValidatingLoginView(provider: .chatgpt, account: chatgpt.accountID, onAuthenticated: onAuthenticated) {
+                await chatgpt.authenticate(with: $0)
+            }
+        } else if let antigravity = service as? AntigravityService {
+            ValidatingLoginView(provider: .antigravity, account: antigravity.accountID, onAuthenticated: onAuthenticated) {
+                await antigravity.authenticate(with: $0)
+            }
         }
     }
 }

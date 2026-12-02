@@ -63,11 +63,11 @@ final class GatedBrowserCookieReader: BrowserCookieReading, @unchecked Sendable 
 @MainActor
 final class RecordingNotifier: SessionUpdateNotifying {
     var onOpen: (() -> Void)?
-    private(set) var notifications: [[Provider]] = []
+    private(set) var notifications: [[AccountID]] = []
     private(set) var clearCount = 0
 
-    func notify(pending: [Provider]) async {
-        notifications.append(pending)
+    func notify(pending: [Account]) async {
+        notifications.append(pending.map(\.id))
     }
 
     func clear() async {

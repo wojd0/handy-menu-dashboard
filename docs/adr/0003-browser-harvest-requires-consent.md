@@ -52,3 +52,14 @@ The app reads the browser only after the user approves a specific harvest.
   (`BrowserIdentity`). Cloudflare's `cf_clearance` is bound to the user agent, so Cursor and Claude
   may see a 403 the dialog surfaces as a failure. A per-browser user agent is the follow-up if that
   happens in practice.
+
+## Amended
+
+This section changes the decision for multiple accounts.
+
+- Sign Out removes the account. It removes the credential, the WebView data, the preferences, the
+  automatic renewal entry and the order entry. It does not only disable the account.
+- An approval of "Use session from browser" for an account is also the consent for automatic renewal
+  of that account. The app then renews the session of that account from the same browser and profile.
+- There is no user switch for automatic renewal. An account without a browser approval does not read
+  the browser silently. It shows the warning and the notification, and the user opens the login window.

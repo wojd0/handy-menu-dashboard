@@ -13,8 +13,10 @@ enum AppRuntime {
         return ServiceSet(
             keychain: DisabledKeychainStore(),
             autoRefresh: false,
+            preferences: EphemeralPreferenceStore(),
             browserReader: DisabledBrowserCookieReader(),
-            notifier: DisabledNotifier()
+            notifier: DisabledNotifier(),
+            removeWebsiteData: { _ in }
         )
     }
 }

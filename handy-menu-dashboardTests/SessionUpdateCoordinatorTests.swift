@@ -11,6 +11,7 @@ struct SessionUpdateCoordinatorTests {
         var dataLoader: UsageDataLoader = { _ in throw NetworkFailure() }
         var preauthenticated: [Provider] = []
         var enabled: [Provider] = Provider.allCases
+        var accounts: [Provider] = Provider.allCases
         var source: Browser = .firefox
         var reader: (any BrowserCookieReading)?
         var preferences: InMemoryPreferenceStore?
@@ -159,39 +160,37 @@ struct SessionUpdateCoordinatorTests {
         #expect(!harness.coordinator.pending.contains(.chatgpt))
     }
 
-    @Test func automaticUpdatesRequireExplicitApproval() async {
+    @Test func automaticUpdatesRequireABrowserApproval() async {
         let harness = setupTest(Config())
 
         await harness.coordinator.renewAutomatically()
-        harness.coordinator.automaticallyUpdates = true
         await harness.coordinator.renewAutomatically()
 
         #expect(!harness.coordinator.hasAutoRenewApprovals)
-        #expect(!harness.coordinator.automaticallyUpdates)
         #expect(harness.reader.callCount == 0)
     }
 
-    @Test func aOneTimeApprovalDoesNotEnableAutoRenew() async {
+    @Test func aFailedApprovalDoesNotEnableAutoRenew() async {
         let harness = setupTest(Config())
 
         await harness.coordinator.approve([.cursor])
         await harness.coordinator.renewAutomatically()
 
-        #expect(harness.coordinator.autoRenewProviders.isEmpty)
+        #expect(harness.coordinator.autoRenewAccounts.isEmpty)
         #expect(harness.reader.callCount == 1)
     }
 
-    @Test func approvalAndAutoRenewImportsAndRemembersConsent() async {
+    @Test func aSuccessfulApprovalImportsAndRemembersConsent() async {
         let harness = setupTest(Config(cookies: cursorCookies, dataLoader: cursorLoader))
         let profile = URL(fileURLWithPath: "/test/Profiles/work")
 
-        await harness.coordinator.approveAndAutoRenew([.cursor], profile: profile)
+        await harness.coordinator.approve([.cursor], profile: profile)
 
         #expect(harness.services.cursor.isAuthenticated)
         #expect(harness.coordinator.phase == .finished([.cursor: .updated]))
-        #expect(harness.coordinator.autoRenewProviders == [.cursor])
-        #expect(harness.coordinator.automaticallyUpdates)
+        #expect(harness.coordinator.autoRenewAccounts == [.cursor])
         #expect(harness.coordinator.savedProfile(for: .firefox) == profile)
+        #expect(harness.coordinator.savedProfile(for: .firefox, account: .cursor) == profile)
     }
 
     @Test func autoRenewRefreshesOnlyApprovedPendingEnabledProviders() async {
@@ -235,51 +234,47 @@ struct SessionUpdateCoordinatorTests {
         #expect(harness.reader.callCount == 2)
     }
 
-    @Test func globalDisablePreservesApprovalsAndCanResume() async {
-        let harness = setupTest(Config(cookies: cursorCookies, dataLoader: cursorLoader))
-        harness.coordinator.enableAutoRenew([.cursor])
-        harness.coordinator.automaticallyUpdates = false
-
-        await harness.coordinator.renewAutomatically()
-
-        #expect(harness.reader.callCount == 0)
-        #expect(harness.coordinator.hasAutoRenewApprovals)
-        #expect(harness.coordinator.autoRenewProviders == [.cursor])
-        harness.coordinator.automaticallyUpdates = true
-        await harness.coordinator.renewAutomatically()
-        #expect(harness.services.cursor.isAuthenticated)
-    }
-
-    @Test func disablingAnAgentForgetsConsentAndDisablesTheLastGlobalCheckbox() async {
+    @Test func forgettingAnAccountRemovesOnlyItsConsent() async {
         let harness = setupTest(Config())
         harness.coordinator.enableAutoRenew([.cursor, .claude])
-        harness.coordinator.disableAutoRenew(.cursor)
-        #expect(harness.coordinator.autoRenewProviders == [.claude])
-        #expect(harness.coordinator.automaticallyUpdates)
+        harness.coordinator.forget(.cursor)
+        #expect(harness.coordinator.autoRenewAccounts == [.claude])
 
-        harness.coordinator.disableAutoRenew(.claude)
+        harness.coordinator.forget(.claude)
         await harness.coordinator.renewAutomatically()
 
         #expect(!harness.coordinator.hasAutoRenewApprovals)
-        #expect(!harness.coordinator.automaticallyUpdates)
         #expect(harness.reader.callCount == 0)
     }
 
-    @Test func consentAndGlobalPauseSurviveRelaunch() {
+    @Test func consentSurvivesRelaunch() {
         let preferences = InMemoryPreferenceStore([BrowserCookieSource.storageKey: Browser.firefox.rawValue])
         let harness = setupTest(Config(preferences: preferences))
         let profile = URL(fileURLWithPath: "/test/Profiles/work")
         harness.coordinator.enableAutoRenew([.cursor], profile: profile)
-        harness.coordinator.automaticallyUpdates = false
 
         let relaunched = setupTest(Config(preferences: preferences))
-        #expect(relaunched.coordinator.autoRenewProviders == [.cursor])
-        #expect(!relaunched.coordinator.automaticallyUpdates)
+        #expect(relaunched.coordinator.autoRenewAccounts == [.cursor])
         #expect(relaunched.coordinator.savedProfile(for: .firefox) == profile)
+        #expect(relaunched.coordinator.savedProfile(for: .firefox, account: .cursor) == profile)
 
-        relaunched.coordinator.disableAutoRenew(.cursor)
+        relaunched.coordinator.forget(.cursor)
         let afterRevocation = setupTest(Config(preferences: preferences))
-        #expect(afterRevocation.coordinator.autoRenewProviders.isEmpty)
+        #expect(afterRevocation.coordinator.autoRenewAccounts.isEmpty)
+        #expect(afterRevocation.coordinator.savedProfile(for: .firefox, account: .cursor) == nil)
+    }
+
+    @Test func legacyAutoRenewApprovalsAreKept() {
+        let preferences = InMemoryPreferenceStore([
+            BrowserCookieSource.storageKey: Browser.firefox.rawValue,
+            "automaticSessionUpdateProviders": ["cursor", "claude"],
+            "automaticSessionProfile.firefox.cursor": "/test/Profiles/work"
+        ])
+
+        let harness = setupTest(Config(preferences: preferences))
+
+        #expect(harness.coordinator.autoRenewAccounts == [.cursor, .claude])
+        #expect(harness.coordinator.savedProfile(for: .firefox, account: .cursor) == URL(fileURLWithPath: "/test/Profiles/work"))
     }
 
     @Test func failedAutomaticUpdatesRemainPendingAndDoNotRepeatNotifications() async {
@@ -298,7 +293,7 @@ struct SessionUpdateCoordinatorTests {
         #expect(harness.notifier.notifications == [[.cursor]])
     }
 
-    @Test(arguments: ["agent", "global", "provider", "browser"])
+    @Test(arguments: ["account", "provider", "browser"])
     func disablingDuringABrowserReadPreventsAdoption(change: String) async {
         let reader = GatedBrowserCookieReader(cookies: cursorCookies)
         let harness = setupTest(Config(dataLoader: cursorLoader, reader: reader))
@@ -307,8 +302,7 @@ struct SessionUpdateCoordinatorTests {
         while reader.callCount == 0 { await Task.yield() }
 
         switch change {
-        case "agent": harness.coordinator.disableAutoRenew(.cursor)
-        case "global": harness.coordinator.automaticallyUpdates = false
+        case "account": harness.coordinator.forget(.cursor)
         case "provider": harness.services.cursor.isEnabled = false
         default: harness.coordinator.source = .browser(.chrome)
         }
@@ -335,14 +329,14 @@ struct SessionUpdateCoordinatorTests {
             enabled: [.copilot]
         ))
         harness.coordinator.enableAutoRenew([.copilot])
-        onValidation = { harness.coordinator.disableAutoRenew(.copilot) }
+        onValidation = { harness.coordinator.forget(.copilot) }
 
         await harness.coordinator.renewAutomatically()
         onValidation = {}
 
         #expect(!harness.services.copilot.isAuthenticated)
         #expect(harness.services.copilot.credentialHeader == nil)
-        #expect(!harness.coordinator.automaticallyUpdates)
+        #expect(!harness.coordinator.hasAutoRenewApprovals)
     }
 
     @Test func observedAuthenticationExpiryAutomaticallyRenewsWithoutOpeningADialog() async {
@@ -401,7 +395,10 @@ private extension SessionUpdateCoordinatorTests {
 
         let reader = FakeBrowserCookieReader(cookies: config.cookies, failure: config.readerFailure)
         let notifier = RecordingNotifier()
-        var stored: [String: Any] = [BrowserCookieSource.storageKey: config.source.rawValue]
+        var stored: [String: Any] = [
+            BrowserCookieSource.storageKey: config.source.rawValue,
+            AccountStore.accountsKey: storedAccounts(config.accounts)
+        ]
         for provider in config.enabled {
             stored[provider.enabledKey] = true
         }
@@ -412,9 +409,37 @@ private extension SessionUpdateCoordinatorTests {
             autoRefresh: config.autoRefresh,
             preferences: config.preferences ?? InMemoryPreferenceStore(stored),
             browserReader: config.reader ?? reader,
-            notifier: notifier
+            notifier: notifier,
+            removeWebsiteData: { _ in }
         )
 
         return Harness(services: services, reader: reader, notifier: notifier)
+    }
+}
+
+extension SessionUpdateCoordinatorTests {
+    @Test func aConsentRequestForOneAccountOpensTheLoginWindow() {
+        let harness = setupTest(Config(enabled: [.claude]))
+        harness.coordinator.refreshPending()
+
+        harness.coordinator.requestConsent()
+        #expect(harness.coordinator.consentRequest?.loginAccount == .claude)
+
+        harness.coordinator.requestConsent(for: [.cursor])
+        #expect(harness.coordinator.consentRequest?.loginAccount == .cursor)
+
+        harness.coordinator.requestConsent(for: [.cursor, .claude])
+        #expect(harness.coordinator.consentRequest?.loginAccount == nil)
+        #expect(harness.coordinator.consentRequest?.accounts == [.cursor, .claude])
+    }
+
+    @Test func aConsentRequestForManyPendingAccountsOpensTheDialog() {
+        let harness = setupTest(Config(enabled: [.claude, .cursor]))
+        harness.coordinator.refreshPending()
+
+        harness.coordinator.requestConsent()
+
+        #expect(harness.coordinator.consentRequest?.loginAccount == nil)
+        #expect(harness.coordinator.consentRequest?.accounts == nil)
     }
 }

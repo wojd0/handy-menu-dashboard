@@ -4,7 +4,7 @@ import UserNotifications
 @MainActor
 protocol SessionUpdateNotifying: AnyObject {
     var onOpen: (() -> Void)? { get set }
-    func notify(pending: [Provider]) async
+    func notify(pending: [Account]) async
     func clear() async
 }
 
@@ -22,12 +22,12 @@ final class UserNotificationsNotifier: NSObject, SessionUpdateNotifying, UNUserN
         center.delegate = self
     }
 
-    func notify(pending: [Provider]) async {
+    func notify(pending: [Account]) async {
         guard !pending.isEmpty, await ensureAuthorization() else { return }
 
-        let names = pending.map(\.displayName).joined(separator: ", ")
+        let names = pending.map(\.name).joined(separator: ", ")
         let content = UNMutableNotificationContent()
-        content.title = pending.count == 1 ? "\(names) needs updating" : "\(pending.count) agents need updating"
+        content.title = pending.count == 1 ? "\(names) needs updating" : "\(pending.count) accounts need updating"
         content.body = "Approve to refresh \(pending.count == 1 ? "this session" : "these sessions") from your browser."
         content.sound = nil
 
@@ -75,6 +75,6 @@ final class UserNotificationsNotifier: NSObject, SessionUpdateNotifying, UNUserN
 @MainActor
 final class DisabledNotifier: SessionUpdateNotifying {
     var onOpen: (() -> Void)?
-    func notify(pending: [Provider]) async {}
+    func notify(pending: [Account]) async {}
     func clear() async {}
 }

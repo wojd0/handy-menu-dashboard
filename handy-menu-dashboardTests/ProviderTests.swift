@@ -1,23 +1,36 @@
 import Testing
 @testable import handy_menu_dashboard
 
-@Suite("Provider ordering")
+@Suite("Account ordering")
 struct ProviderTests {
-    @Test func appendsChatGPTToPreviouslyStoredOrder() {
-        let providers = Provider.ordered(from: "cursor,copilot,claude")
+    @Test func appendsAccountsMissingFromThePreviouslyStoredOrder() {
+        let accounts = Provider.allCases.map { Account.legacy($0) }
 
-        #expect(providers == [.cursor, .copilot, .claude, .chatgpt, .antigravity])
+        let ordered = AccountStore.ordered(accounts, by: "cursor,copilot,claude")
+
+        #expect(ordered.map(\.id) == [.cursor, .copilot, .claude, .chatgpt, .antigravity])
     }
 
     @Test func appendsAntigravityToPreviouslyStoredOrder() {
-        let providers = Provider.ordered(from: "chatgpt,claude,cursor,copilot")
+        let accounts = Provider.allCases.map { Account.legacy($0) }
 
-        #expect(providers.last == .antigravity)
+        let ordered = AccountStore.ordered(accounts, by: "chatgpt,claude,cursor,copilot")
+
+        #expect(ordered.last?.id == .antigravity)
     }
 
-    @Test func preservesExplicitChatGPTPosition() {
+    @Test func preservesTheStoredProviderOrderString() {
         let raw = "chatgpt,antigravity,claude,cursor,copilot"
+        let accounts = Provider.allCases.map { Account.legacy($0) }
 
-        #expect(Provider.raw(from: Provider.ordered(from: raw)) == raw)
+        #expect(AccountStore.orderRaw(AccountStore.ordered(accounts, by: raw).map(\.id)) == raw)
+    }
+
+    @Test func ignoresStoredIDsThatHaveNoAccount() {
+        let accounts = [Account.legacy(.claude)]
+
+        let ordered = AccountStore.ordered(accounts, by: "cursor,claude,copilot")
+
+        #expect(ordered.map(\.id) == [.claude])
     }
 }

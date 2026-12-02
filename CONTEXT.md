@@ -5,10 +5,34 @@ terms exactly.
 
 ## Domain
 
-**Provider** — one coding-agent account whose usage the app tracks: Cursor, GitHub Copilot,
-Claude, ChatGPT, Antigravity. Modelled as an enum. It is a value: `Codable` + `Transferable`
-(the drag payload for reordering), `Hashable` (the `cardHeights` key), and the `ForEach`
-identity in the dashboard and settings. It carries per-provider facts, never behaviour.
+**Provider** — one coding-agent service whose usage the app tracks: Cursor, GitHub Copilot,
+Claude, ChatGPT, Antigravity. Modelled as an enum. It carries per-provider facts, never behaviour.
+Its `accentColor` is the default color of its first account.
+
+**Account** — one signed-in instance of a provider. It has an `id` (`AccountID`), a `provider`, a
+`name` and a `color`. More than one account can exist for each provider. The `AccountID` is the
+drag payload for reordering, the `cardHeights` key and the `ForEach` identity in the dashboard and
+settings. The popover, the menu bar, Settings and the notifications use the account name and color.
+
+**Legacy account** — the first account of a provider that existed before multi-account support. Its
+ID is `provider.rawValue`, so all of its keys stay byte-identical to the keys that shipped before.
+A new account has the ID `"<provider>-<lowercased UUID>"`.
+
+**Draft** — an account and its service that a login makes before the account exists. An account
+exists only after a successful login. A draft is not listed, shown, pending, refreshed by the loop
+or notified. A successful login registers it. A cancelled login discards it.
+
+**Account name** — the default is the provider display name. If an account has that name, the next
+free index follows: "Claude 2", "Claude 3". A valid name is trimmed, not empty and unique among the
+other accounts. Uniqueness ignores case.
+
+**Account color** — the provider default color, one of 20 palette colors, or a custom sRGB color.
+A new account gets the provider default if no account uses it. Then it gets the first free palette
+color. After that, it gets a random color that is not near a color in use. The palette colors are
+not near each other or the provider defaults.
+
+**Account order** — the order of the account cards. It is saved under `providerOrder` as
+comma-separated account IDs, so the saved order of legacy accounts stays.
 
 **Usage reading** — what one provider reports at a point in time: used, limit, whether the
 account is unlimited. Always expressed in **dollars or credits, never cents**. The reading owns
@@ -63,28 +87,48 @@ not the same thing and must not be conflated. See `docs/adr/0002`.
 
 **Over limit** — `!isUnlimited && percentUsed > 100`. One definition, one place.
 
-**Session** — an authenticated cookie header for one provider, plus everything that hangs off it:
-the Keychain entry, whether the provider is enabled, and the refresh loop. Sessions are
+**Session** — an authenticated cookie header for one account, plus everything that hangs off it:
+the Keychain entry, whether the account is enabled, and the refresh loop. Each new account has its
+own WebView data store. A legacy account uses the default data store. Sessions are
 established either by harvesting the user's browser (with consent) or through a WebView sign-in,
 never a password.
 
-**Pending update** — a provider that `isEnabled && !isAuthenticated`: turned on but never connected,
-expired, or rejected. Computed, never stored. `SessionUpdateCoordinator.pending` lists them in
-provider order. A pending provider shows a warning in the menu bar, the popover and its Settings card.
+**Pending update** — an account that `isEnabled && !isAuthenticated`: expired or rejected.
+Computed, never stored. `SessionUpdateCoordinator.pending` lists the account IDs in account order. A
+pending account shows a warning in the menu bar, the popover and its Settings card.
 
-**Enabled** — a provider is off until it has a session. A stored credential with no saved choice
-turns it on at launch, and so does any sign-in. A provider the user never connected is off, so it is
-never pending.
+**Login status** — "Logged in" for a registered, authenticated account. "Not logged in yet" for a
+draft. "Outdated login" for a registered account that is not authenticated.
 
-**Consent** — the app never reads the browser on its own. A pending provider raises the warnings
-and one edge-triggered notification; the user opens a dialog and **approves** a named harvest, or
-**skips** it (the warnings stay). Signing out also disables the provider so the warning does not
-return at once.
+**Login source** — where the last successful login of an account came from: a browser harvest (with the
+browser) or the WebView login in the app. It is saved with the account. An account saved before this
+value existed has an unknown source. The login window shows the status and the source in one note, for
+example "Logged in using cookies from Firefox", "Logged in using this app" or "Outdated login from Firefox". If the source is
+unknown, the note is "Logged in" or "Outdated login".
+
+**Login window** — the sheet that logs in one account: a new draft, or a registered account from its
+card, its pending warning or a notification for one pending account. The user can edit the account
+name in its header. The user logs in with the WebView or approves a browser harvest. A success
+registers the draft or renames the account. A close without success discards the draft. The consent
+dialog for more than one account stays for "Sign in all" and for more than one pending account.
+
+**Enabled** — an account is off until it has a session. A stored credential with no saved choice
+turns it on at launch, and so does any sign-in.
+
+**Consent** — the app never reads the browser without approval. A pending account raises the
+warnings and one edge-triggered notification; the user opens a dialog and **approves** a named
+harvest, or **skips** it (the warnings stay). An approval that updates an account is also the
+consent for **automatic renewal** of that account from the same browser and profile. There is no
+switch for automatic renewal. An account with no browser approval does not read the browser silently.
+
+**Disconnect** — asks for confirmation, then removes the account: its credential, WebView data store,
+preferences, automatic renewal entry and order entry. For a legacy account, it clears only the website
+data of the provider domains in the default data store, so the other legacy accounts keep their sessions.
 
 **Cookie source** — which browser the harvest reads: the default browser (`.automatic`) or a
 chosen one. Stored under `browserCookieSource`.
 
-**Harvest result** — the outcome of one provider's harvest: `updated`, `notSignedInBrowser` (no
+**Harvest result** — the outcome of one account's harvest: `updated`, `notSignedInBrowser` (no
 session in the browser), `rejected` (validation failed), `accessDenied`/`keyDenied` (the sandbox or
 TCC blocked the read, so the manual clipboard fallback is offered), or `failed`.
 
@@ -130,10 +174,18 @@ the WebView Coordinator. Its side effects are installed by the Coordinator, not 
 
 **ProviderSettingsCard** — one generic settings card with a slot for provider-specific controls.
 Generic over the concrete service type, because `@Bindable` needs `AnyObject & Observable` and
-existentials do not self-conform.
+existentials do not self-conform. Its header has the editable account name and a circle in the
+account color. The circle opens `NSColorPanel` next to the circle. The login button is "Log In", or
+"Login Details" if the account is authenticated.
 
-**ServiceSet** — holds the five services and refreshes them together. Not observable; views track
-the individual services they read.
+**Add buttons** — a three-column grid of prominent buttons in Settings, one for each provider. All buttons
+have the same width. Each label is the provider name and a plus icon. A button opens the login
+window for a new draft of that provider.
+
+**ServiceSet** — the observable registry of account services in account order. It is the single
+dispatch point from an `AccountID` to its service. It makes, registers and discards drafts, and it
+removes, reorders, renames and recolors accounts. Views track the account list and the individual
+services they read.
 
 ## Vocabulary
 

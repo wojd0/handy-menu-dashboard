@@ -4,6 +4,7 @@ import Observation
 @Observable
 final class CursorService: UsageDisplaying {
     let provider = Provider.cursor
+    let account: Account
     var subtitle: String? { userName }
 
     var isEnabled: Bool {
@@ -84,12 +85,15 @@ final class CursorService: UsageDisplaying {
     }
 
     init(
+        account: Account? = nil,
         keychain: any KeychainStoring = KeychainStore(),
         dataLoader: @escaping UsageDataLoader = DefaultDataLoader.live,
         autoRefresh: Bool = true,
         preferences: any PreferenceStoring = UserDefaults.standard
     ) {
-        session = UsageSession(provider: .cursor, keychain: keychain, preferences: preferences)
+        let account = account ?? .legacy(.cursor)
+        self.account = account
+        session = UsageSession(account: account, keychain: keychain, preferences: preferences)
         transport = UsageTransport(dataLoader: dataLoader)
         session.loadStoredCredential()
         if autoRefresh {
@@ -124,7 +128,7 @@ final class CursorService: UsageDisplaying {
         isUnlimited = false
         userName = nil
         error = nil
-        await WebAuthSession.clearAllWebsiteData()
+        await WebAuthSession.clearAllWebsiteData(for: account.id)
     }
 
     func refresh() async {

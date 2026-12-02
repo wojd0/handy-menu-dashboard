@@ -3,13 +3,12 @@ import SwiftUI
 struct DashboardView: View {
     let services: ServiceSet
     @Environment(\.openWindow) private var openWindow
-    @AppStorage(Provider.orderStorageKey) private var providerOrderRaw = Provider.defaultOrderRaw
 
     var body: some View {
-        let activeProviders = Provider.ordered(from: providerOrderRaw).filter(isActive)
+        let activeServices = services.services.filter(isActive)
 
         VStack(alignment: .leading, spacing: 16) {
-            if activeProviders.isEmpty {
+            if activeServices.isEmpty {
                 VStack(spacing: 8) {
                     Text("No usage to display")
                         .font(.headline)
@@ -21,11 +20,11 @@ struct DashboardView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
             } else {
-                ForEach(Array(activeProviders.enumerated()), id: \.element) { index, provider in
+                ForEach(Array(activeServices.enumerated()), id: \.element.accountID) { index, service in
                     if index > 0 {
                         Divider()
                     }
-                    card(for: provider)
+                    card(for: service)
                 }
             }
 
@@ -73,23 +72,22 @@ struct DashboardView: View {
         }
     }
 
-    private func isActive(_ provider: Provider) -> Bool {
-        services[provider].isActive && services[provider].showsAnyUsageBar
+    private func isActive(_ service: any UsageDisplaying) -> Bool {
+        service.isActive && service.showsAnyUsageBar
     }
 
     private var isRefreshing: Bool {
-        Provider.allCases.contains { services[$0].isLoading }
+        services.services.contains { $0.isLoading }
     }
 
     @ViewBuilder
-    private func card(for provider: Provider) -> some View {
-        switch provider {
-        case .claude:
-            ClaudeUsageCardView(claudeService: services.claude)
-        case .antigravity:
-            AntigravityUsageCardView(service: services.antigravity)
-        case .cursor, .copilot, .chatgpt:
-            usageCard(services[provider])
+    private func card(for service: any UsageDisplaying) -> some View {
+        if let claude = service as? ClaudeService {
+            ClaudeUsageCardView(claudeService: claude)
+        } else if let antigravity = service as? AntigravityService {
+            AntigravityUsageCardView(service: antigravity)
+        } else {
+            usageCard(service)
         }
     }
 
@@ -97,7 +95,7 @@ struct DashboardView: View {
         let reading = service.reading
 
         return UsageCardView(
-            provider: service.provider,
+            account: service.account,
             percentUsed: reading.percentUsed,
             detailText: reading.detailText,
             subtitle: service.subtitle,

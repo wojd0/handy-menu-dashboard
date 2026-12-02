@@ -5,7 +5,7 @@ struct AntigravityUsageCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ProviderTitle(provider: .antigravity)
+            ProviderTitle(account: service.account)
 
             if let error = service.error {
                 Text(error)

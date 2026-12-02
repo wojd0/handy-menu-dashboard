@@ -40,3 +40,37 @@ final class InMemoryPreferenceStore: PreferenceStoring {
         storage[defaultName] = value
     }
 }
+
+extension AccountID {
+    static let cursor = AccountID.legacy(.cursor)
+    static let copilot = AccountID.legacy(.copilot)
+    static let claude = AccountID.legacy(.claude)
+    static let chatgpt = AccountID.legacy(.chatgpt)
+    static let antigravity = AccountID.legacy(.antigravity)
+}
+
+extension ServiceSet {
+    var cursor: CursorService { legacyService(.cursor) }
+    var copilot: CopilotService { legacyService(.copilot) }
+    var claude: ClaudeService { legacyService(.claude) }
+    var chatgpt: ChatGPTService { legacyService(.chatgpt) }
+    var antigravity: AntigravityService { legacyService(.antigravity) }
+
+    private func legacyService<Service: UsageDisplaying>(_ provider: Provider) -> Service {
+        guard let service = self[.legacy(provider)] as? Service else {
+            fatalError("No legacy \(provider.rawValue) account in the test services")
+        }
+        return service
+    }
+}
+
+func storedAccounts(_ providers: [Provider]) -> [[String: String]] {
+    providers.map { provider in
+        [
+            "id": provider.rawValue,
+            "provider": provider.rawValue,
+            "name": provider.displayName,
+            "color": AccountColor.providerDefault(provider).storageValue
+        ]
+    }
+}

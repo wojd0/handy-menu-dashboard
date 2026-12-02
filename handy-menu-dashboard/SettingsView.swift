@@ -3,39 +3,49 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 private struct DropIndicator: Equatable {
-    let provider: Provider
+    let account: AccountID
     let after: Bool
 }
 
 struct SettingsView: View {
     let services: ServiceSet
-    @State private var loginProvider: Provider?
-    @AppStorage(Provider.orderStorageKey) private var providerOrderRaw = Provider.defaultOrderRaw
     @AppStorage("menuBarInserted") private var menuBarInserted = true
     @State private var launchAtLogin = false
-    @State private var draggedProvider: Provider?
+    @State private var draggedAccount: DraggedAccount?
     @State private var dropIndicator: DropIndicator?
-    @State private var cardHeights: [Provider: CGFloat] = [:]
-    @State private var signingOutProvider: Provider?
-    @State private var autoRenewProvider: Provider?
+    @State private var cardHeights: [AccountID: CGFloat] = [:]
+    @State private var disconnectingAccount: AccountID?
+    @State private var disconnectCandidate: Account?
 
     var body: some View {
         @Bindable var coordinator = services.sessionUpdates
 
         providersScroll
-        .animation(.snappy, value: providerOrderRaw)
+        .animation(.snappy, value: services.accounts.map(\.id))
         .frame(width: 529)
         .frame(minHeight: 400, idealHeight: 780, maxHeight: 900)
-        .sheet(item: $loginProvider) { provider in
-            ProviderLoginSheet(provider: provider, services: services)
-        }
         .sheet(item: $coordinator.consentRequest) { request in
-            SessionUpdateSheet(services: services, providers: request.providers)
-        }
-        .sheet(item: $autoRenewProvider) { provider in
-            AutoRenewApprovalDialog(coordinator: services.sessionUpdates, providers: [provider]) { profile in
-                services.sessionUpdates.enableAutoRenew([provider], profile: profile)
+            if let account = request.loginAccount {
+                AccountLoginView(services: services, account: account) {
+                    services.sessionUpdates.consentRequest = nil
+                }
+            } else {
+                SessionUpdateSheet(services: services, accounts: request.accounts)
             }
+        }
+        .confirmationDialog(
+            disconnectTitle,
+            isPresented: Binding(
+                get: { disconnectCandidate != nil },
+                set: { if !$0 { disconnectCandidate = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: disconnectCandidate
+        ) { account in
+            Button("Disconnect", role: .destructive) { disconnect(account.id) }
+            Button("Cancel", role: .cancel) {}
+        } message: { account in
+            Text("\(account.name) and its saved session will be removed from Handy Menu Dashboard.")
         }
         .onAppear {
             launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -43,8 +53,11 @@ struct SettingsView: View {
         }
         .onDisappear {
             NSApp.setActivationPolicy(.accessory)
+            ColorPanelBridge.shared.close()
+            services.sessionUpdates.consentRequest = nil
+            Task { await services.discardDrafts() }
         }
-        .onChange(of: draggedProvider) { _, newValue in
+        .onChange(of: draggedAccount) { _, newValue in
             if newValue == nil {
                 withAnimation(.easeOut(duration: 0.1)) { dropIndicator = nil }
             }
@@ -79,40 +92,47 @@ struct SettingsView: View {
 
     private var providerCards: some View {
         VStack(spacing: 16) {
-                ForEach(connectedProviders) { provider in
-                    section(for: provider)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeights[provider] = $0 }
-                        .overlay(alignment: .top) { insertionLine(for: provider, after: false).offset(y: -10) }
-                        .overlay(alignment: .bottom) { insertionLine(for: provider, after: true).offset(y: 10) }
-                        .opacity(draggedProvider == provider ? 0.4 : 1)
+                ForEach(connectedServices, id: \.accountID) { service in
+                    let account = service.accountID
+                    section(for: service)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeights[account] = $0 }
+                        .overlay(alignment: .top) { insertionLine(for: account, after: false).offset(y: -10) }
+                        .overlay(alignment: .bottom) { insertionLine(for: account, after: true).offset(y: 10) }
+                        .opacity(draggedAccount?.id == account ? 0.4 : 1)
                         .onDrop(
                             of: [.text],
-                            delegate: ProviderDropDelegate(
-                                provider: provider,
-                                height: cardHeights[provider] ?? 0,
-                                draggedProvider: $draggedProvider,
+                            delegate: AccountDropDelegate(
+                                account: account,
+                                height: cardHeights[account] ?? 0,
+                                draggedAccount: $draggedAccount,
                                 dropIndicator: $dropIndicator,
-                                onReorder: reorder
+                                onReorder: { services.move($0, onto: $1, after: $2) }
                             )
                         )
                 }
 
-                ForEach(unconnectedProviders) { provider in
-                    section(for: provider)
+                ForEach(unconnectedServices, id: \.accountID) { service in
+                    section(for: service)
                 }
+
+                AddAccountButtons(isDisabled: isAddingDisabled, onAdd: addAccount)
 
                 if !services.sessionUpdates.pending.isEmpty {
                     Button("Sign in all") {
                         services.sessionUpdates.requestConsent(for: services.sessionUpdates.pending)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(signingOutProvider != nil || services.sessionUpdates.isHarvesting)
-                    .help("Sign in all enabled, logged-out agents using cookies from your browser")
+                    .disabled(disconnectingAccount != nil || services.sessionUpdates.isHarvesting)
+                    .help("Sign in all enabled, logged-out accounts using cookies from your browser")
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
         }
         .padding(20)
+    }
+
+    private var isAddingDisabled: Bool {
+        disconnectingAccount != nil || services.sessionUpdates.isHarvesting || services.sessionUpdates.consentRequest != nil
     }
 
     private var generalSection: some View {
@@ -127,8 +147,6 @@ struct SettingsView: View {
                 .toggleStyle(.switch)
 
             browserCookiesRow
-
-            automaticUpdatesCheckbox
 
             HStack {
                 if menuBarInserted {
@@ -154,7 +172,7 @@ struct SettingsView: View {
         @Bindable var coordinator = services.sessionUpdates
 
         return HStack {
-            Text("Browser Cookies")
+            Text("Browser for sessions")
                 .font(.callout)
             Spacer()
             BrowserSourcePicker(title: "", source: $coordinator.source)
@@ -164,87 +182,68 @@ struct SettingsView: View {
         }
     }
 
-    private var automaticUpdatesCheckbox: some View {
-        @Bindable var coordinator = services.sessionUpdates
-
-        return Toggle("Auto Update from Your Browser", isOn: $coordinator.automaticallyUpdates)
-            .toggleStyle(.checkbox)
-            .disabled(!coordinator.hasAutoRenewApprovals)
-            .help("Pause or resume automatic updates for agents with Auto-Renew approval")
-    }
-
-    private func autoRenewBinding(for provider: Provider) -> Binding<Bool> {
-        Binding(
-            get: { services.sessionUpdates.autoRenewProviders.contains(provider) },
-            set: { enabled in
-                if enabled {
-                    autoRenewProvider = provider
-                } else {
-                    services.sessionUpdates.disableAutoRenew(provider)
-                }
-            }
-        )
-    }
-
     @ViewBuilder
-    private func section(for provider: Provider) -> some View {
-        switch provider {
-        case .cursor:
-            card(services.cursor)
-        case .copilot:
-            card(services.copilot)
-        case .claude:
-            claudeCard()
-        case .chatgpt:
-            card(services.chatgpt)
-        case .antigravity:
-            antigravityCard()
+    private func section(for service: any UsageDisplaying) -> some View {
+        if let claude = service as? ClaudeService {
+            claudeCard(claude)
+        } else if let antigravity = service as? AntigravityService {
+            antigravityCard(antigravity)
+        } else if let cursor = service as? CursorService {
+            card(cursor)
+        } else if let copilot = service as? CopilotService {
+            card(copilot)
+        } else if let chatgpt = service as? ChatGPTService {
+            card(chatgpt)
         }
     }
 
-    private var browserName: String? {
-        services.sessionUpdates.resolvedBrowser?.displayName
+    private func isPending(_ account: AccountID) -> Bool {
+        services.sessionUpdates.pending.contains(account)
     }
 
-    private func isPending(_ provider: Provider) -> Bool {
-        services.sessionUpdates.pending.contains(provider)
+    private var isLoginDisabled: Bool { services.sessionUpdates.isHarvesting }
+
+    private func logIn(_ account: AccountID) {
+        services.sessionUpdates.requestConsent(for: [account])
     }
 
-    private func updateFromBrowser(_ provider: Provider) {
-        services.sessionUpdates.requestConsent(for: [provider])
+    private func rename(_ account: AccountID) -> (String) -> Result<String, AccountNameError> {
+        { services.rename(account, to: $0) }
+    }
+
+    private func setColor(_ account: AccountID) -> (AccountColor) -> Void {
+        { services.setColor($0, for: account) }
     }
 
     private func card<Service: UsageDisplaying>(_ service: Service) -> some View {
         ProviderSettingsCard(
             service: service,
-            draggedProvider: $draggedProvider,
-            autoRenew: autoRenewBinding(for: service.provider),
-            automaticallyUpdates: services.sessionUpdates.automaticallyUpdates,
-            signingOutProvider: signingOutProvider,
-            isPending: isPending(service.provider),
-            browserName: browserName,
-            onSignIn: { loginProvider = service.provider },
-            onSignOut: { signOut(service.provider) },
-            onUpdateFromBrowser: { updateFromBrowser(service.provider) }
+            draggedAccount: $draggedAccount,
+            disconnectingAccount: disconnectingAccount,
+            isPending: isPending(service.accountID),
+            isLoginDisabled: isLoginDisabled,
+            onRename: rename(service.accountID),
+            onColorChange: setColor(service.accountID),
+            onLogIn: { logIn(service.accountID) },
+            onDisconnect: { disconnectCandidate = service.account }
         )
     }
 
-    private func claudeCard() -> some View {
-        @Bindable var claude = services.claude
+    private func claudeCard(_ service: ClaudeService) -> some View {
+        @Bindable var claude = service
 
         let usagePools = claude.availableUsagePools
 
         return ProviderSettingsCard(
             service: claude,
-            draggedProvider: $draggedProvider,
-            autoRenew: autoRenewBinding(for: claude.provider),
-            automaticallyUpdates: services.sessionUpdates.automaticallyUpdates,
-            signingOutProvider: signingOutProvider,
-            isPending: isPending(claude.provider),
-            browserName: browserName,
-            onSignIn: { loginProvider = .claude },
-            onSignOut: { signOut(claude.provider) },
-            onUpdateFromBrowser: { updateFromBrowser(.claude) },
+            draggedAccount: $draggedAccount,
+            disconnectingAccount: disconnectingAccount,
+            isPending: isPending(claude.accountID),
+            isLoginDisabled: isLoginDisabled,
+            onRename: rename(claude.accountID),
+            onColorChange: setColor(claude.accountID),
+            onLogIn: { logIn(claude.accountID) },
+            onDisconnect: { disconnectCandidate = claude.account },
             extra: {
                 if usagePools.count > 1 {
                     VStack(alignment: .leading, spacing: 6) {
@@ -264,22 +263,20 @@ struct SettingsView: View {
         )
     }
 
-    private func antigravityCard() -> some View {
-        let antigravity = services.antigravity
+    private func antigravityCard(_ antigravity: AntigravityService) -> some View {
         let usagePools = antigravity.availableUsagePools
         let poolRanges = antigravity.availablePoolRanges
 
         return ProviderSettingsCard(
             service: antigravity,
-            draggedProvider: $draggedProvider,
-            autoRenew: autoRenewBinding(for: antigravity.provider),
-            automaticallyUpdates: services.sessionUpdates.automaticallyUpdates,
-            signingOutProvider: signingOutProvider,
-            isPending: isPending(antigravity.provider),
-            browserName: browserName,
-            onSignIn: { loginProvider = .antigravity },
-            onSignOut: { signOut(antigravity.provider) },
-            onUpdateFromBrowser: { updateFromBrowser(.antigravity) },
+            draggedAccount: $draggedAccount,
+            disconnectingAccount: disconnectingAccount,
+            isPending: isPending(antigravity.accountID),
+            isLoginDisabled: isLoginDisabled,
+            onRename: rename(antigravity.accountID),
+            onColorChange: setColor(antigravity.accountID),
+            onLogIn: { logIn(antigravity.accountID) },
+            onDisconnect: { disconnectCandidate = antigravity.account },
             extra: {
                 if usagePools.count > 2 || poolRanges.count > 2 {
                     VStack(alignment: .leading, spacing: 6) {
@@ -312,59 +309,58 @@ struct SettingsView: View {
         )
     }
 
-    private func signOut(_ provider: Provider) {
-        guard signingOutProvider == nil else { return }
-        signingOutProvider = provider
-        services[provider].isEnabled = false
-        services.sessionUpdates.refreshPending()
+    private var disconnectTitle: String {
+        "Disconnect \(disconnectCandidate?.name ?? "this account")?"
+    }
+
+    private func disconnect(_ account: AccountID) {
+        guard disconnectingAccount == nil else { return }
+        disconnectingAccount = account
 
         Task {
-            await services[provider].clearCredentials()
-            services.sessionUpdates.refreshPending()
-            signingOutProvider = nil
+            await services.remove(account)
+            disconnectingAccount = nil
+        }
+    }
+
+    private func addAccount(_ provider: Provider) {
+        let draft = services.makeDraft(for: provider).accountID
+        services.sessionUpdates.requestConsent(for: [draft])
+        if services.sessionUpdates.consentRequest?.loginAccount != draft {
+            Task { await services.discard(draft) }
         }
     }
 }
 
 private extension SettingsView {
-    var connectedProviders: [Provider] {
-        Provider.ordered(from: providerOrderRaw).filter { services[$0].isAuthenticated }
+    var connectedServices: [any UsageDisplaying] {
+        services.services.filter(\.isAuthenticated)
     }
 
-    var unconnectedProviders: [Provider] {
-        Provider.ordered(from: providerOrderRaw).filter { !services[$0].isAuthenticated }
+    var unconnectedServices: [any UsageDisplaying] {
+        services.services.filter { !$0.isAuthenticated }
     }
 
     @ViewBuilder
-    func insertionLine(for provider: Provider, after: Bool) -> some View {
-        if dropIndicator == DropIndicator(provider: provider, after: after) {
+    func insertionLine(for account: AccountID, after: Bool) -> some View {
+        if dropIndicator == DropIndicator(account: account, after: after) {
             Capsule()
                 .fill(Color.accentColor)
                 .frame(height: 3)
                 .padding(.horizontal, 4)
         }
     }
-
-    func reorder(moved: Provider, onto target: Provider, after: Bool) -> Bool {
-        guard moved != target else { return false }
-        var order = Provider.ordered(from: providerOrderRaw)
-        order.removeAll { $0 == moved }
-        guard let targetIndex = order.firstIndex(of: target) else { return false }
-        order.insert(moved, at: after ? targetIndex + 1 : targetIndex)
-        providerOrderRaw = Provider.raw(from: order)
-        return true
-    }
 }
 
-private struct ProviderDropDelegate: DropDelegate {
-    let provider: Provider
+private struct AccountDropDelegate: DropDelegate {
+    let account: AccountID
     let height: CGFloat
-    @Binding var draggedProvider: Provider?
+    @Binding var draggedAccount: DraggedAccount?
     @Binding var dropIndicator: DropIndicator?
-    let onReorder: (Provider, Provider, Bool) -> Bool
+    let onReorder: (AccountID, AccountID, Bool) -> Bool
 
     func validateDrop(info: DropInfo) -> Bool {
-        draggedProvider != nil
+        draggedAccount != nil
     }
 
     func dropEntered(info: DropInfo) {
@@ -377,23 +373,23 @@ private struct ProviderDropDelegate: DropDelegate {
     }
 
     func dropExited(info: DropInfo) {
-        if dropIndicator?.provider == provider {
+        if dropIndicator?.account == account {
             withAnimation(.easeOut(duration: 0.1)) { dropIndicator = nil }
         }
     }
 
     func performDrop(info: DropInfo) -> Bool {
         defer {
-            draggedProvider = nil
+            draggedAccount = nil
             withAnimation(.easeOut(duration: 0.1)) { dropIndicator = nil }
         }
-        guard let moved = draggedProvider else { return false }
-        return onReorder(moved, provider, isAfter(info))
+        guard let moved = draggedAccount?.id else { return false }
+        return onReorder(moved, account, isAfter(info))
     }
 
     private func updateIndicator(_ info: DropInfo) {
-        guard let dragged = draggedProvider, dragged != provider else { return }
-        let indicator = DropIndicator(provider: provider, after: isAfter(info))
+        guard let dragged = draggedAccount?.id, dragged != account else { return }
+        let indicator = DropIndicator(account: account, after: isAfter(info))
         if dropIndicator != indicator {
             withAnimation(.easeOut(duration: 0.1)) { dropIndicator = indicator }
         }

@@ -2,19 +2,23 @@ import SwiftUI
 
 struct SessionUpdateSheet: View {
     let services: ServiceSet
-    let providers: [Provider]?
-    @State private var loginProvider: Provider?
+    let accounts: [AccountID]?
+    @State private var loginAccount: AccountID?
 
     var body: some View {
         SessionUpdateDialog(
-            coordinator: services.sessionUpdates,
-            providers: providers,
+            services: services,
+            accounts: accounts,
             width: 420,
-            onWebViewFallback: { loginProvider = $0 },
+            onWebViewFallback: { loginAccount = $0 },
             onClose: { services.sessionUpdates.consentRequest = nil }
         )
-        .sheet(item: $loginProvider) { provider in
-            ProviderLoginSheet(provider: provider, services: services)
+        .sheet(item: $loginAccount) { account in
+            if let service = services.service(for: account) {
+                ProviderLoginSheet(service: service) {
+                    services.setLoginSource(.webView, for: account)
+                }
+            }
         }
     }
 }

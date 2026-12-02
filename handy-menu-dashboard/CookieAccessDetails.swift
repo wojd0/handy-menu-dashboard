@@ -6,7 +6,7 @@ struct CookieAccessDetails: View {
     var home: URL = BrowserHome.current
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Cookie sources")
                     .fontWeight(.semibold)
@@ -18,7 +18,7 @@ struct CookieAccessDetails: View {
                         Text("•")
                             .foregroundStyle(.secondary)
                         Text(domain)
-                            .font(.system(.caption, design: .monospaced))
+                            .font(.system(.body, design: .monospaced))
                             .foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
@@ -40,7 +40,6 @@ struct CookieAccessDetails: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .font(.caption)
         .fixedSize(horizontal: false, vertical: true)
     }
 

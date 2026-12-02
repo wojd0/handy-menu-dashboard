@@ -142,7 +142,7 @@ struct AntigravityUsageTests {
         #expect(service.resolvedUsagePool.label == "Claude and GPT models")
         #expect(service.menuBarWindow?.id == "3p-5h")
         #expect(service.menuBarFragment(displayMode: .percentUsed) == "0%")
-        #expect(ProviderPreferences.antigravityUsagePool(in: preferences) == service.availableUsagePools[2])
+        #expect(ProviderPreferences.antigravityUsagePool(for: .antigravity, in: preferences) == service.availableUsagePools[2])
     }
 
     @Test func aRenamedGroupKeepsTheChoiceThroughItsWindowIDs() async {
@@ -201,7 +201,7 @@ struct AntigravityUsageTests {
 
         #expect(service.menuBarWindow?.id == "gemini-5h")
         #expect(service.menuBarFragment(displayMode: .percentUsed) == "0%")
-        #expect(ProviderPreferences.antigravityPoolRange(in: preferences) == .period("5h"))
+        #expect(ProviderPreferences.antigravityPoolRange(for: .antigravity, in: preferences) == .period("5h"))
 
         service.usagePool = service.availableUsagePools[2]
 
@@ -226,7 +226,7 @@ struct AntigravityUsageTests {
     @Test func theServiceStartsFromTheStoredUsagePool() {
         let preferences = InMemoryPreferenceStore()
         let stored = AntigravityUsagePool.group(name: "Gemini 4 Argon", windowIDs: ["gemini-argon-wtu-weekly"])
-        ProviderPreferences.setAntigravityUsagePool(stored, in: preferences)
+        ProviderPreferences.setAntigravityUsagePool(stored, for: .antigravity, in: preferences)
 
         let service = makeService(cookies: nil, preferences: preferences) { _ in throw NetworkFailure() }
 

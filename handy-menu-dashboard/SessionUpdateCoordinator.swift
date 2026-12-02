@@ -16,42 +16,45 @@ final class SessionUpdateCoordinator {
     enum Phase: Equatable {
         case idle
         case harvesting
-        case finished([Provider: HarvestResult])
+        case finished([AccountID: HarvestResult])
     }
 
     struct ConsentRequest: Identifiable {
         let id = UUID()
-        let providers: [Provider]?
+        let accounts: [AccountID]?
+        let loginAccount: AccountID?
     }
 
-    private(set) var pending: [Provider] = []
+    private(set) var pending: [AccountID] = []
     private(set) var phase: Phase = .idle
     private(set) var isAutomaticallyUpdating = false
-    private(set) var autoRenewProviders: Set<Provider>
+    private(set) var autoRenewAccounts: Set<AccountID>
     var consentRequest: ConsentRequest?
-    private var automaticUpdatesEnabled: Bool
     var source: BrowserCookieSource {
         didSet { source.save(to: preferences) }
     }
 
-    @ObservationIgnored private let resolve: @MainActor (Provider) -> any UsageDisplaying
-    @ObservationIgnored private let order: () -> [Provider]
+    @ObservationIgnored private let resolve: @MainActor (AccountID) -> (any UsageDisplaying)?
+    @ObservationIgnored private let order: @MainActor () -> [AccountID]
     @ObservationIgnored private let reader: any BrowserCookieReading
     @ObservationIgnored private let notifier: any SessionUpdateNotifying
     @ObservationIgnored private let preferences: any PreferenceStoring
     @ObservationIgnored private let defaultBrowser: @MainActor () -> Browser?
     @ObservationIgnored private let automaticallyRefresh: Bool
+    @ObservationIgnored private let onLogin: @MainActor (AccountID, AccountLoginSource) -> Void
     @ObservationIgnored private let refreshLoop = RefreshLoop()
-    @ObservationIgnored private var notified: Set<Provider> = []
+    @ObservationIgnored private var notified: Set<AccountID> = []
+    @ObservationIgnored private var isStarted = false
 
     init(
-        resolve: @escaping @MainActor (Provider) -> any UsageDisplaying,
-        order: @escaping () -> [Provider] = { Provider.allCases },
+        resolve: @escaping @MainActor (AccountID) -> (any UsageDisplaying)?,
+        order: @escaping @MainActor () -> [AccountID],
         reader: any BrowserCookieReading,
         notifier: any SessionUpdateNotifying,
         preferences: any PreferenceStoring,
         defaultBrowser: @escaping @MainActor () -> Browser? = DefaultBrowser.current,
-        observe: Bool = true
+        observe: Bool = true,
+        onLogin: @escaping @MainActor (AccountID, AccountLoginSource) -> Void = { _, _ in }
     ) {
         self.resolve = resolve
         self.order = order
@@ -60,12 +63,17 @@ final class SessionUpdateCoordinator {
         self.preferences = preferences
         self.defaultBrowser = defaultBrowser
         automaticallyRefresh = observe
-        autoRenewProviders = AutomaticSessionPreferences.providers(in: preferences)
-        automaticUpdatesEnabled = (preferences.object(forKey: AutomaticSessionPreferences.enabledKey) as? Bool) ?? true
+        self.onLogin = onLogin
+        autoRenewAccounts = AutomaticSessionPreferences.accounts(in: preferences)
         source = BrowserCookieSource.load(from: preferences)
+    }
+
+    func start() {
+        guard !isStarted else { return }
+        isStarted = true
         pending = computePending()
         notified = Set(pending.filter { !canAutomaticallyRenew($0) })
-        if observe {
+        if automaticallyRefresh {
             observePending()
             refreshLoop.start { [weak self] in
                 await self?.renewAutomatically()
@@ -75,53 +83,37 @@ final class SessionUpdateCoordinator {
 
     var isHarvesting: Bool { phase == .harvesting || isAutomaticallyUpdating }
 
-    var hasAutoRenewApprovals: Bool { !autoRenewProviders.isEmpty }
+    var hasAutoRenewApprovals: Bool { !autoRenewAccounts.isEmpty }
 
-    var automaticallyUpdates: Bool {
-        get { hasAutoRenewApprovals && automaticUpdatesEnabled }
-        set {
-            automaticUpdatesEnabled = newValue && hasAutoRenewApprovals
-            preferences.set(automaticUpdatesEnabled, forKey: AutomaticSessionPreferences.enabledKey)
-            if automaticallyRefresh && automaticallyUpdates {
-                Task { [weak self] in await self?.renewAutomatically() }
-            }
-        }
-    }
-
-    func enableAutoRenew(_ providers: [Provider], profile: URL? = nil) {
-        guard !providers.isEmpty else { return }
-        autoRenewProviders.formUnion(providers)
-        AutomaticSessionPreferences.setProviders(autoRenewProviders, in: preferences)
+    func enableAutoRenew(_ accounts: [AccountID], profile: URL? = nil) {
+        guard !accounts.isEmpty else { return }
+        autoRenewAccounts.formUnion(accounts)
+        AutomaticSessionPreferences.setAccounts(autoRenewAccounts, in: preferences)
         if let browser = resolvedBrowser {
             AutomaticSessionPreferences.setProfile(profile, for: browser, in: preferences)
-            for provider in providers {
-                AutomaticSessionPreferences.setProfile(profile, for: browser, provider: provider, in: preferences)
+            for account in accounts {
+                AutomaticSessionPreferences.setProfile(profile, for: browser, account: account, in: preferences)
             }
         }
-        automaticallyUpdates = true
     }
 
-    func disableAutoRenew(_ provider: Provider) {
-        autoRenewProviders.remove(provider)
-        AutomaticSessionPreferences.setProviders(autoRenewProviders, in: preferences)
-        if !hasAutoRenewApprovals { automaticallyUpdates = false }
+    func forget(_ account: AccountID) {
+        autoRenewAccounts.remove(account)
+        AutomaticSessionPreferences.setAccounts(autoRenewAccounts, in: preferences)
+        AutomaticSessionPreferences.removeProfiles(for: account, in: preferences)
+        notified.remove(account)
+        refreshPending()
     }
 
-    func savedProfile(for browser: Browser, provider: Provider? = nil) -> URL? {
-        AutomaticSessionPreferences.profile(for: browser, provider: provider, in: preferences)
+    func savedProfile(for browser: Browser, account: AccountID? = nil) -> URL? {
+        AutomaticSessionPreferences.profile(for: browser, account: account, in: preferences)
     }
 
-    func approveAndAutoRenew(_ providers: [Provider], profile: URL? = nil) async {
-        guard !isHarvesting else { return }
-        let targets = providers.isEmpty ? pending : providers
-        enableAutoRenew(targets, profile: profile)
-        await approve(targets, profile: profile)
-    }
-
-    func requestConsent(for providers: [Provider]? = nil) {
-        guard !isHarvesting, !(providers ?? pending).isEmpty else { return }
+    func requestConsent(for accounts: [AccountID]? = nil) {
+        let targets = accounts ?? pending
+        guard !isHarvesting, !targets.isEmpty else { return }
         skip()
-        consentRequest = ConsentRequest(providers: providers)
+        consentRequest = ConsentRequest(accounts: accounts, loginAccount: targets.count == 1 ? targets.first : nil)
     }
 
     var resolvedBrowser: Browser? {
@@ -137,9 +129,9 @@ final class SessionUpdateCoordinator {
         reconcile(with: computePending())
     }
 
-    func approve(_ providers: [Provider], profile: URL? = nil) async {
+    func approve(_ accounts: [AccountID], profile: URL? = nil) async {
         guard !isHarvesting else { return }
-        let targets = providers.isEmpty ? pending : providers
+        let targets = accounts.isEmpty ? pending : accounts
         guard !targets.isEmpty else {
             phase = .finished([:])
             return
@@ -152,7 +144,7 @@ final class SessionUpdateCoordinator {
             return
         }
 
-        let filters = targets.map { $0.harvest.domainMatch }
+        let filters = targets.compactMap { resolve($0)?.provider.harvest.domainMatch }
         let cookies: [BrowserCookie]
         do {
             cookies = try await reader.cookies(from: browser, profile: profile, matching: filters)
@@ -161,13 +153,14 @@ final class SessionUpdateCoordinator {
             return
         }
 
-        await adoptEach(cookies.httpCookies, for: targets)
+        let results = await adoptEach(cookies.httpCookies, for: targets, source: .browser(browser))
+        enableAutoRenew(targets.filter { results[$0] == .updated }, profile: profile)
     }
 
-    func adopt(_ cookies: [HTTPCookie], for providers: [Provider]) async {
+    func adopt(_ cookies: [HTTPCookie], for accounts: [AccountID], from browser: Browser) async {
         guard !isHarvesting else { return }
         phase = .harvesting
-        await adoptEach(cookies, for: providers)
+        await adoptEach(cookies, for: accounts, source: .browser(browser))
     }
 
     func skip() {
@@ -176,7 +169,7 @@ final class SessionUpdateCoordinator {
     }
 
     func renewAutomatically() async {
-        guard !isHarvesting, automaticallyUpdates else { return }
+        guard !isHarvesting else { return }
         let targets = computePending().filter { canAutomaticallyRenew($0) }
         guard !targets.isEmpty else { return }
 
@@ -187,61 +180,78 @@ final class SessionUpdateCoordinator {
             notifyIfNeeded(computePending())
             return
         }
-        let groups = Dictionary(grouping: targets) { savedProfile(for: browser, provider: $0) }
-        for (profile, providers) in groups {
-            guard !Task.isCancelled, source == selectedSource, automaticallyUpdates else { break }
-            await renew(providers, from: browser, profile: profile, selectedSource: selectedSource)
+        let groups = Dictionary(grouping: targets) { savedProfile(for: browser, account: $0) }
+        for (profile, accounts) in groups {
+            guard !Task.isCancelled, source == selectedSource else { break }
+            await renew(accounts, from: browser, profile: profile, selectedSource: selectedSource)
         }
         refreshPending()
         notifyIfNeeded(pending)
     }
 
-    private func renew(_ providers: [Provider], from browser: Browser, profile: URL?, selectedSource: BrowserCookieSource) async {
-        let targets = providers.filter { canAutomaticallyRenew($0) && computePending().contains($0) }
+    private func renew(_ accounts: [AccountID], from browser: Browser, profile: URL?, selectedSource: BrowserCookieSource) async {
+        let targets = accounts.filter { canAutomaticallyRenew($0) && computePending().contains($0) }
         guard !targets.isEmpty else { return }
         let scoped = profile?.startAccessingSecurityScopedResource() ?? false
         defer { if scoped { profile?.stopAccessingSecurityScopedResource() } }
 
         do {
             let cookies = try await reader.cookies(
-                from: browser, profile: profile, matching: targets.map { $0.harvest.domainMatch }, allowUserInteraction: false
+                from: browser,
+                profile: profile,
+                matching: targets.compactMap { resolve($0)?.provider.harvest.domainMatch },
+                allowUserInteraction: false
             )
-            for provider in targets {
+            for account in targets {
                 guard !Task.isCancelled, source == selectedSource,
-                      canAutomaticallyRenew(provider), computePending().contains(provider) else { continue }
-                let harvest = provider.harvest
+                      canAutomaticallyRenew(account), computePending().contains(account),
+                      let service = resolve(account) else { continue }
+                let harvest = service.provider.harvest
                 guard let sessionCookies = harvest.sessionCookies(from: cookies.httpCookies), !sessionCookies.isEmpty else { continue }
-                _ = await resolve(provider).adoptBrowserCookies(sessionCookies, ifAllowed: {
+                let outcome = await service.adoptBrowserCookies(sessionCookies, ifAllowed: {
                     !Task.isCancelled && self.source == selectedSource && self.resolvedBrowser == browser
-                        && self.canAutomaticallyRenew(provider) && self.computePending().contains(provider)
+                        && self.canAutomaticallyRenew(account) && self.computePending().contains(account)
                 })
+                if outcome == .authenticated { onLogin(account, .browser(browser)) }
             }
         } catch {
             // Keep the session pending so the user can use the existing import or sign-in flow.
         }
     }
 
-    private func canAutomaticallyRenew(_ provider: Provider) -> Bool {
-        automaticallyUpdates && autoRenewProviders.contains(provider) && resolve(provider).isEnabled
+    private func canAutomaticallyRenew(_ account: AccountID) -> Bool {
+        autoRenewAccounts.contains(account) && order().contains(account) && resolve(account)?.isEnabled == true
     }
 
-    private func adoptEach(_ cookies: [HTTPCookie], for providers: [Provider]) async {
-        var results: [Provider: HarvestResult] = [:]
-        for provider in providers {
-            let harvest = provider.harvest
-            guard let sessionCookies = harvest.sessionCookies(from: cookies), !sessionCookies.isEmpty else {
-                results[provider] = .notSignedInBrowser
+    @discardableResult
+    private func adoptEach(
+        _ cookies: [HTTPCookie],
+        for accounts: [AccountID],
+        source: AccountLoginSource
+    ) async -> [AccountID: HarvestResult] {
+        var results: [AccountID: HarvestResult] = [:]
+        for account in accounts {
+            guard let service = resolve(account) else {
+                results[account] = .failed("Account not found")
                 continue
             }
-            results[provider] = Self.result(for: await resolve(provider).adoptBrowserCookies(sessionCookies))
+            let harvest = service.provider.harvest
+            guard let sessionCookies = harvest.sessionCookies(from: cookies), !sessionCookies.isEmpty else {
+                results[account] = .notSignedInBrowser
+                continue
+            }
+            let result = Self.result(for: await service.adoptBrowserCookies(sessionCookies))
+            results[account] = result
+            if result == .updated { onLogin(account, source) }
         }
         phase = .finished(results)
         refreshPending()
+        return results
     }
 
-    private func computePending() -> [Provider] {
-        order().filter { provider in
-            let service = resolve(provider)
+    private func computePending() -> [AccountID] {
+        order().filter { account in
+            guard let service = resolve(account) else { return false }
             return service.isEnabled && !service.isAuthenticated
         }
     }
@@ -260,7 +270,7 @@ final class SessionUpdateCoordinator {
         observePending()
     }
 
-    private func reconcile(with next: [Provider]) {
+    private func reconcile(with next: [AccountID]) {
         let previous = Set(pending)
         let current = Set(next)
         pending = next
@@ -282,10 +292,11 @@ final class SessionUpdateCoordinator {
         }
     }
 
-    private func notifyIfNeeded(_ providers: [Provider]) {
-        guard providers.contains(where: { !notified.contains($0) }) else { return }
-        notified.formUnion(providers)
-        Task { await notifier.notify(pending: providers) }
+    private func notifyIfNeeded(_ accounts: [AccountID]) {
+        guard accounts.contains(where: { !notified.contains($0) }) else { return }
+        notified.formUnion(accounts)
+        let named = accounts.compactMap { resolve($0)?.account }
+        Task { await notifier.notify(pending: named) }
     }
 
     private static func result(for outcome: LoginOutcome) -> HarvestResult {

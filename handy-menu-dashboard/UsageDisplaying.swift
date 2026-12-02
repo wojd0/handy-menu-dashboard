@@ -4,6 +4,7 @@ import Observation
 @MainActor
 protocol UsageDisplaying: AnyObject, Observable {
     var provider: Provider { get }
+    var account: Account { get }
     var isAuthenticated: Bool { get set }
     var isEnabled: Bool { get set }
     var menuBarDisplayMode: MenuBarDisplayMode { get set }
@@ -25,6 +26,8 @@ extension UsageDisplaying {
     func adoptBrowserCookies(_ cookies: [HTTPCookie]) async -> LoginOutcome {
         await adoptBrowserCookies(cookies, ifAllowed: { true })
     }
+
+    var accountID: AccountID { account.id }
 
     var subtitle: String? { nil }
     var usageBars: [UsageBar] { [.primary] }

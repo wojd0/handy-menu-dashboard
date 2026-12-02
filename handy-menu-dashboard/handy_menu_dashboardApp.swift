@@ -35,7 +35,6 @@ struct HandyMenuDashboardApp: App {
 
 struct MenuBarLabel: View {
     let services: ServiceSet
-    @AppStorage(Provider.orderStorageKey) private var providerOrderRaw = Provider.defaultOrderRaw
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     @Environment(\.openWindow) private var openWindow
@@ -53,8 +52,8 @@ struct MenuBarLabel: View {
 
     @ViewBuilder
     private var content: some View {
-        let lines = Provider.ordered(from: providerOrderRaw)
-            .map { MenuBarLine(provider: $0, text: services[$0].menuBarText) }
+        let lines = services.services
+            .map { MenuBarLine(color: $0.account.color.color, text: $0.menuBarText) }
             .filter { !$0.text.isEmpty }
         let showsWarning = !services.sessionUpdates.pending.isEmpty
 
@@ -88,7 +87,7 @@ struct MenuBarLabel: View {
                                 .padding(.bottom, underlineDecorationHeight)
                                 .overlay(alignment: .bottom) {
                                     Rectangle()
-                                        .fill(line.provider.accentColor)
+                                        .fill(line.color)
                                         .frame(height: underlineHeight)
                                 }
                         }
@@ -116,7 +115,7 @@ struct MenuBarLabel: View {
 }
 
 private struct MenuBarLine {
-    let provider: Provider
+    let color: Color
     let text: String
 }
 

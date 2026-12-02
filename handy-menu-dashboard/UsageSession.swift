@@ -3,7 +3,9 @@ import Observation
 
 @Observable
 final class UsageSession {
-    let provider: Provider
+    let account: Account
+    var provider: Provider { account.provider }
+    var accountID: AccountID { account.id }
 
     var isLoading = false
     var isAuthenticated = false
@@ -18,23 +20,33 @@ final class UsageSession {
     private var storedHiddenUsageBars: Set<String>
 
     init(
+        account: Account,
+        keychain: any KeychainStoring,
+        preferences: any PreferenceStoring = UserDefaults.standard
+    ) {
+        self.account = account
+        self.keychain = keychain
+        self.preferences = preferences
+        storedEnabled = ProviderPreferences.isEnabled(account.id, in: preferences)
+        storedDisplayMode = ProviderPreferences.displayMode(for: account.id, in: preferences)
+        storedHiddenUsageBars = ProviderPreferences.hiddenUsageBars(for: account.id, in: preferences)
+    }
+
+    convenience init(
         provider: Provider,
         keychain: any KeychainStoring,
         preferences: any PreferenceStoring = UserDefaults.standard
     ) {
-        self.provider = provider
-        self.keychain = keychain
-        self.preferences = preferences
-        storedEnabled = ProviderPreferences.isEnabled(provider, in: preferences)
-        storedDisplayMode = ProviderPreferences.displayMode(for: provider, in: preferences)
-        storedHiddenUsageBars = ProviderPreferences.hiddenUsageBars(for: provider, in: preferences)
+        self.init(account: .legacy(provider), keychain: keychain, preferences: preferences)
     }
+
+    var keychainKey: KeychainKey { account.id.keychainKey(for: provider) }
 
     var isEnabled: Bool {
         get { storedEnabled }
         set {
             storedEnabled = newValue
-            ProviderPreferences.setEnabled(newValue, for: provider, in: preferences)
+            ProviderPreferences.setEnabled(newValue, for: account.id, in: preferences)
         }
     }
 
@@ -42,7 +54,7 @@ final class UsageSession {
         get { storedDisplayMode }
         set {
             storedDisplayMode = newValue
-            ProviderPreferences.setDisplayMode(newValue, for: provider, in: preferences)
+            ProviderPreferences.setDisplayMode(newValue, for: account.id, in: preferences)
         }
     }
 
@@ -50,17 +62,17 @@ final class UsageSession {
         get { storedHiddenUsageBars }
         set {
             storedHiddenUsageBars = newValue
-            ProviderPreferences.setHiddenUsageBars(newValue, for: provider, in: preferences)
+            ProviderPreferences.setHiddenUsageBars(newValue, for: account.id, in: preferences)
         }
     }
 
     var isActive: Bool { isAuthenticated && isEnabled }
 
-    var refreshesOnTick: Bool { isEnabled && !(cookieHeader ?? "").isEmpty }
+    var refreshesOnTick: Bool { !account.isDraft && isEnabled && !(cookieHeader ?? "").isEmpty }
 
     func loadStoredCredential() {
-        guard let header = keychain.loadString(key: provider.keychainKey), !header.isEmpty else { return }
-        if !ProviderPreferences.hasEnabledChoice(provider, in: preferences) {
+        guard let header = keychain.loadString(key: keychainKey), !header.isEmpty else { return }
+        if !ProviderPreferences.hasEnabledChoice(account.id, in: preferences) {
             isEnabled = true
         }
         adopt(header)
@@ -72,13 +84,13 @@ final class UsageSession {
     }
 
     func persist(_ header: String) {
-        keychain.saveString(key: provider.keychainKey, value: header)
+        keychain.saveString(key: keychainKey, value: header)
         isEnabled = true
         adopt(header)
     }
 
     func discardCredential() {
-        keychain.delete(key: provider.keychainKey)
+        keychain.delete(key: keychainKey)
         cookieHeader = nil
         isAuthenticated = false
     }

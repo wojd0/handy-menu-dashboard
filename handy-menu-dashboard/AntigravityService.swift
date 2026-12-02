@@ -40,6 +40,7 @@ final class AntigravityService: UsageDisplaying {
     static let apiKey = "AIzaSyCUicsvglkMf8CM2MPlGjopIcIxu3VJEDU"
 
     let provider = Provider.antigravity
+    let account: Account
 
     var isEnabled: Bool {
         get { session.isEnabled }
@@ -70,7 +71,7 @@ final class AntigravityService: UsageDisplaying {
         get { storedUsagePool }
         set {
             storedUsagePool = newValue
-            ProviderPreferences.setAntigravityUsagePool(newValue, in: preferences)
+            ProviderPreferences.setAntigravityUsagePool(newValue, for: account.id, in: preferences)
         }
     }
 
@@ -78,7 +79,7 @@ final class AntigravityService: UsageDisplaying {
         get { storedPoolRange }
         set {
             storedPoolRange = newValue
-            ProviderPreferences.setAntigravityPoolRange(newValue, in: preferences)
+            ProviderPreferences.setAntigravityPoolRange(newValue, for: account.id, in: preferences)
         }
     }
 
@@ -152,6 +153,7 @@ final class AntigravityService: UsageDisplaying {
     }
 
     init(
+        account: Account? = nil,
         keychain: any KeychainStoring = KeychainStore(),
         dataLoader: @escaping UsageDataLoader = DefaultDataLoader.live,
         autoRefresh: Bool = true,
@@ -159,9 +161,11 @@ final class AntigravityService: UsageDisplaying {
         now: @escaping () -> Date = Date.init
     ) {
         self.preferences = preferences
-        storedUsagePool = ProviderPreferences.antigravityUsagePool(in: preferences)
-        storedPoolRange = ProviderPreferences.antigravityPoolRange(in: preferences)
-        session = UsageSession(provider: .antigravity, keychain: keychain, preferences: preferences)
+        let account = account ?? .legacy(.antigravity)
+        self.account = account
+        storedUsagePool = ProviderPreferences.antigravityUsagePool(for: account.id, in: preferences)
+        storedPoolRange = ProviderPreferences.antigravityPoolRange(for: account.id, in: preferences)
+        session = UsageSession(account: account, keychain: keychain, preferences: preferences)
         transport = UsageTransport(dataLoader: dataLoader)
         self.now = now
         session.loadStoredCredential()
@@ -221,7 +225,7 @@ final class AntigravityService: UsageDisplaying {
         session.discardCredential()
         groups = []
         error = nil
-        await WebAuthSession.clearAllWebsiteData()
+        await WebAuthSession.clearAllWebsiteData(for: account.id)
     }
 
     func refresh() async {

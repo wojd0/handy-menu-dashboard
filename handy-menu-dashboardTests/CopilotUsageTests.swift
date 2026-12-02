@@ -6,7 +6,7 @@ import WebKit
 @Suite("Copilot usage")
 struct CopilotUsageTests {
     @Test func loginUsesAPersistentWebSession() {
-        let configuration = ValidatingWebView.makeConfiguration()
+        let configuration = WebAuthSession.makeConfiguration(for: .legacy(.copilot))
 
         #expect(configuration.websiteDataStore.isPersistent)
     }

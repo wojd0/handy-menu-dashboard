@@ -40,26 +40,26 @@ struct ProviderPreferencesTests {
     @Test func antigravityPoolRangeRoundTripsAndDefaultsToMostUsed() {
         let store = InMemoryPreferenceStore()
 
-        #expect(ProviderPreferences.antigravityPoolRange(in: store) == .mostUsed)
+        #expect(ProviderPreferences.antigravityPoolRange(for: .antigravity, in: store) == .mostUsed)
 
-        ProviderPreferences.setAntigravityPoolRange(.period("weekly"), in: store)
-        #expect(ProviderPreferences.antigravityPoolRange(in: store) == .period("weekly"))
+        ProviderPreferences.setAntigravityPoolRange(.period("weekly"), for: .antigravity, in: store)
+        #expect(ProviderPreferences.antigravityPoolRange(for: .antigravity, in: store) == .period("weekly"))
 
-        ProviderPreferences.setAntigravityPoolRange(.mostUsed, in: store)
-        #expect(ProviderPreferences.antigravityPoolRange(in: store) == .mostUsed)
+        ProviderPreferences.setAntigravityPoolRange(.mostUsed, for: .antigravity, in: store)
+        #expect(ProviderPreferences.antigravityPoolRange(for: .antigravity, in: store) == .mostUsed)
     }
 
     @Test func antigravityUsagePoolRoundTripsAndDefaultsToMostUsed() {
         let store = InMemoryPreferenceStore()
         let argon = AntigravityUsagePool.group(name: "Gemini 4 Argon", windowIDs: ["gemini-argon-wtu-weekly"])
 
-        #expect(ProviderPreferences.antigravityUsagePool(in: store) == .mostUsed)
+        #expect(ProviderPreferences.antigravityUsagePool(for: .antigravity, in: store) == .mostUsed)
 
-        ProviderPreferences.setAntigravityUsagePool(argon, in: store)
-        #expect(ProviderPreferences.antigravityUsagePool(in: store) == argon)
+        ProviderPreferences.setAntigravityUsagePool(argon, for: .antigravity, in: store)
+        #expect(ProviderPreferences.antigravityUsagePool(for: .antigravity, in: store) == argon)
 
-        ProviderPreferences.setAntigravityUsagePool(.mostUsed, in: store)
-        #expect(ProviderPreferences.antigravityUsagePool(in: store) == .mostUsed)
+        ProviderPreferences.setAntigravityUsagePool(.mostUsed, for: .antigravity, in: store)
+        #expect(ProviderPreferences.antigravityUsagePool(for: .antigravity, in: store) == .mostUsed)
     }
 
     @Test func providersAreDisabledUntilTurnedOn() {
@@ -97,11 +97,11 @@ struct ProviderPreferencesTests {
     @Test func claudeUsagePoolRoundTrips() {
         let store = InMemoryPreferenceStore()
 
-        #expect(ProviderPreferences.claudeUsagePool(in: store) == .usageLimit)
+        #expect(ProviderPreferences.claudeUsagePool(for: .claude, in: store) == .usageLimit)
 
-        ProviderPreferences.setClaudeUsagePool(.combined, in: store)
+        ProviderPreferences.setClaudeUsagePool(.combined, for: .claude, in: store)
 
-        #expect(ProviderPreferences.claudeUsagePool(in: store) == .combined)
+        #expect(ProviderPreferences.claudeUsagePool(for: .claude, in: store) == .combined)
     }
 
     @Test func theSessionPersistsWhatTheToggleSets() {

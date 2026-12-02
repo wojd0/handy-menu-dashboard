@@ -5,7 +5,7 @@ struct ClaudeUsageCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ProviderTitle(provider: .claude)
+            ProviderTitle(account: claudeService.account)
 
             if let error = claudeService.error {
                 Text(error)

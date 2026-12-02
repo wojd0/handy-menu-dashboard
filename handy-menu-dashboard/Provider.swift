@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import CoreTransferable
 import SwiftUI
@@ -79,13 +80,6 @@ enum Provider: String, CaseIterable, Identifiable, Codable, Transferable {
         }
     }
 
-    var accentNeedsOutline: Bool {
-        switch self {
-        case .cursor, .copilot, .claude, .antigravity: false
-        case .chatgpt: true
-        }
-    }
-
     var accentColor: Color {
         switch self {
         case .cursor: .purple
@@ -96,16 +90,15 @@ enum Provider: String, CaseIterable, Identifiable, Codable, Transferable {
         }
     }
 
+    var accentNSColor: NSColor {
+        switch self {
+        case .cursor: .systemPurple
+        case .copilot: .systemBlue
+        case .claude: .systemOrange
+        case .chatgpt: .white
+        case .antigravity: .systemCyan
+        }
+    }
+
     static let orderStorageKey = "providerOrder"
-    static let defaultOrderRaw = "cursor,copilot,claude,chatgpt,antigravity"
-
-    static func ordered(from raw: String) -> [Provider] {
-        let stored = raw.split(separator: ",").compactMap { Provider(rawValue: String($0)) }
-        let missing = allCases.filter { !stored.contains($0) }
-        return stored + missing
-    }
-
-    static func raw(from providers: [Provider]) -> String {
-        providers.map(\.rawValue).joined(separator: ",")
-    }
 }

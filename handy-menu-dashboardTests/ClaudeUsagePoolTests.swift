@@ -29,7 +29,7 @@ struct ClaudeUsagePoolTests {
         #expect(service.menuBarText == "17%")
         #expect(abs(service.reading.percentUsed - 16.84) < 0.001)
         #expect(service.usagePool == savedPool)
-        #expect(ProviderPreferences.claudeUsagePool(in: preferences) == savedPool)
+        #expect(ProviderPreferences.claudeUsagePool(for: .claude, in: preferences) == savedPool)
 
         service.menuBarDisplayMode = .percentRemaining
         #expect(service.menuBarText == "83%")

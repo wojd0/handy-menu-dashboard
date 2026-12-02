@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct UsageCardView: View {
-    let provider: Provider
+    let account: Account
     let percentUsed: Double
     let detailText: String
     let subtitle: String?
@@ -11,7 +11,7 @@ struct UsageCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ProviderTitle(provider: provider)
+            ProviderTitle(account: account)
 
             if let error {
                 Text(error)

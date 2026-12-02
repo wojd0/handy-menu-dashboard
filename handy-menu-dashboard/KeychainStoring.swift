@@ -1,11 +1,13 @@
 import Foundation
 
-enum KeychainKey: String {
-    case cursorCookies = "com.wojd0.dashboard.cursorCookies"
-    case copilotCookies = "com.wojd0.dashboard.copilotCookies"
-    case claudeCookies = "com.wojd0.dashboard.claudeCookies"
-    case chatGPTCookies = "com.wojd0.dashboard.chatGPTCookies"
-    case antigravityCookies = "com.wojd0.dashboard.antigravityCookies"
+struct KeychainKey: RawRepresentable, Hashable, Sendable {
+    let rawValue: String
+
+    static let cursorCookies = KeychainKey(rawValue: "com.wojd0.dashboard.cursorCookies")
+    static let copilotCookies = KeychainKey(rawValue: "com.wojd0.dashboard.copilotCookies")
+    static let claudeCookies = KeychainKey(rawValue: "com.wojd0.dashboard.claudeCookies")
+    static let chatGPTCookies = KeychainKey(rawValue: "com.wojd0.dashboard.chatGPTCookies")
+    static let antigravityCookies = KeychainKey(rawValue: "com.wojd0.dashboard.antigravityCookies")
 }
 
 protocol KeychainStoring {
