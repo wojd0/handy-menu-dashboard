@@ -102,14 +102,12 @@ struct ProviderSettingsCard<Service: UsageDisplaying, Extra: View>: View {
         .accessibilityLabel("Change color")
     }
 
-    private var provider: Provider { service.provider }
-
     private var displayModeOptions: [(title: String, value: MenuBarDisplayMode)] {
         let percentOptions: [(title: String, value: MenuBarDisplayMode)] = [
             ("% Used", .percentUsed),
             ("% Remaining", .percentRemaining)
         ]
-        guard let monetaryLabel = provider.monetaryLabel else { return percentOptions }
+        guard let monetaryLabel = service.monetaryLabel else { return percentOptions }
         return [(monetaryLabel, .monetary)] + percentOptions
     }
 
@@ -117,7 +115,7 @@ struct ProviderSettingsCard<Service: UsageDisplaying, Extra: View>: View {
         Binding(
             get: {
                 let mode = service.menuBarDisplayMode
-                return mode == .monetary && provider.monetaryLabel == nil ? .percentUsed : mode
+                return mode == .monetary && service.monetaryLabel == nil ? .percentUsed : mode
             },
             set: { service.menuBarDisplayMode = $0 }
         )

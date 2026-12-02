@@ -35,6 +35,29 @@ struct ClaudeUsagePoolTests {
         #expect(service.menuBarText == "83%")
     }
 
+    @Test(arguments: [
+        (ClaudeUsagePool.usageLimit, "Dollars" as String?),
+        (.credit, "Dollars"),
+        (.session, nil),
+        (.weekly, nil)
+    ])
+    func monetaryOptionNeedsADollarPool(availablePool: ClaudeUsagePool, label: String?) async {
+        let keychain = InMemoryKeychainStore()
+        keychain.saveString(key: .claudeCookies, value: "sessionKey=test; lastActiveOrg=test-org")
+        let service = ClaudeService(
+            keychain: keychain,
+            dataLoader: { request in
+                try httpResponse(for: request, json: self.payload(for: availablePool))
+            },
+            autoRefresh: false,
+            preferences: InMemoryPreferenceStore()
+        )
+
+        await service.refresh()
+
+        #expect(service.monetaryLabel == label)
+    }
+
     @Test func menuBarReturnsToChosenPoolWhenItBecomesAvailableAgain() async {
         var payload = payload(for: .usageLimit)
         let keychain = InMemoryKeychainStore()

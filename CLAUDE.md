@@ -182,7 +182,8 @@ tick; Copilot, ChatGPT and Antigravity **discard** it. This is deliberate and pi
   slot. Each authenticated card has a "Usage bars in menu bar popup" menu above the "Show in menu bar widget" toggle, with one checkbox for each `UsageBar` of the
   service. The setting stores the hidden bar IDs, so all bars show by default and new bars show when they appear.
   Cursor, Copilot and ChatGPT have one bar. If all bars of a provider are hidden, the popover does not show its card.
-  The unit picker has the label "Menu Bar Widget Unit".
+  The unit picker has the label "Menu Bar Widget Unit". It shows the money option only if the menu bar reading has
+  a money amount. A Claude session or weekly window gives percent only, so the card hides "Dollars".
   Antigravity shows two segmented pickers under one "Menu Bar Usage Pool" label: pool type, then pool time range.
   The pool type picker sizes its segments to their titles, and each segment shows its title as a tooltip. The card is
   **generic, not existential** — `@Bindable var service: any UsageDisplaying` does not compile.

@@ -30,6 +30,11 @@ extension UsageDisplaying {
     var accountID: AccountID { account.id }
 
     var subtitle: String? { nil }
+
+    var monetaryLabel: String? {
+        reading.amountStyle == .percent ? nil : provider.monetaryLabel
+    }
+
     var usageBars: [UsageBar] { [.primary] }
 
     func showsUsageBar(_ id: String) -> Bool {
