@@ -89,6 +89,8 @@ See `CONTEXT.md` for the domain glossary and `docs/adr/` for decisions that shou
   discards its credential on auth expiry is data on `Provider`, not a branch.
 - **`UsageReading` / `AmountStyle` / `DetailStyle`** — The single definition of percent, over-limit, the
   menu-bar fragment and the dashboard detail string. Always dollars or credits, never cents.
+- **`UsagePace` / `UsageWindow`** — Pure value types computing expected usage progress within a billing or
+  reset window and classifying actual usage as ahead (`"speed"` icon) or behind (`"speed_2"` icon) pace.
 - **`UsageMath`** — Leaf formatting and generic percent maths only. It must not learn provider names again;
   it still holds the five `Decodable` response structs.
 - **`ProviderPreferences`** — The only owner of the `<account>Enabled`, `<account>MenuBarShowPercent`,

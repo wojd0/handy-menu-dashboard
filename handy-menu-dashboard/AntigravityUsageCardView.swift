@@ -12,6 +12,8 @@ struct AntigravityUsageCardView: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             } else {
+                let now = Date()
+
                 ForEach(service.groups, id: \.name) { group in
                     let windows = group.windows.filter { service.showsUsageBar($0.id) }
                     if !windows.isEmpty {
@@ -24,7 +26,12 @@ struct AntigravityUsageCardView: View {
                                 UsagePoolRow(
                                     title: window.title,
                                     percent: window.percentUsed,
-                                    resetsAt: window.resetsAt
+                                    resetsAt: window.resetsAt,
+                                    pace: UsagePace.calculate(
+                                        percentUsed: window.percentUsed,
+                                        window: window.usageWindow,
+                                        now: now
+                                    )
                                 )
                             }
                         }

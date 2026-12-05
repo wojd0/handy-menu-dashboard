@@ -65,6 +65,11 @@ final class ChatGPTService: UsageDisplaying {
 
     var detailText: String { reading.detailText }
 
+    func usageWindow(at now: Date = Date()) -> UsageWindow? {
+        guard monthlyLimitCredits > 0 else { return nil }
+        return UsageWindow.calendarMonth(containing: now)
+    }
+
     var menuBarFragment: String {
         menuBarFragment(displayMode: .monetary)
     }

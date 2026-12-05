@@ -8,10 +8,17 @@ struct UsageCardView: View {
     let isOverLimit: Bool
     var isUnlimited = false
     let error: String?
+    var pace: UsagePace?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ProviderTitle(account: account)
+            HStack(alignment: .center, spacing: 6) {
+                ProviderTitle(account: account)
+
+                if error == nil, !isUnlimited, let pace {
+                    UsagePaceIcon(pace: pace)
+                }
+            }
 
             if let error {
                 Text(error)
@@ -36,7 +43,11 @@ struct UsageCardView: View {
                 }
 
                 if !isUnlimited {
-                    UsageProgressBar(percentage: percentUsed, isOverLimit: isOverLimit)
+                    UsageProgressBar(
+                        percentage: percentUsed,
+                        isOverLimit: isOverLimit,
+                        pacePercent: pace?.expectedPercent
+                    )
                 }
             }
         }

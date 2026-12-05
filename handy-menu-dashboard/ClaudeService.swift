@@ -60,6 +60,7 @@ final class ClaudeService: UsageDisplaying {
     var creditUsedDollars: Double = 0
     var creditLimitDollars: Double = 0
     var creditRemainingDollars: Double = 0
+    var creditResetsAt: Date?
     var sessionPercent: Double = 0
     var sessionResetsAt: Date?
     var weeklyPercent: Double = 0
@@ -213,6 +214,7 @@ final class ClaudeService: UsageDisplaying {
         creditUsedDollars = 0
         creditLimitDollars = 0
         creditRemainingDollars = 0
+        creditResetsAt = nil
         sessionPercent = 0
         sessionResetsAt = nil
         weeklyPercent = 0
@@ -272,12 +274,14 @@ final class ClaudeService: UsageDisplaying {
             creditUsedDollars = pool.usedDollars ?? 0
             creditLimitDollars = pool.limitDollars ?? 0
             creditRemainingDollars = pool.remainingDollars ?? creditLimitDollars - creditUsedDollars
+            creditResetsAt = pool.resetsAt.flatMap(Self.parseDate)
             hasCredit = true
         } else {
             creditUsedDollars = 0
             creditLimitDollars = 0
             creditRemainingDollars = 0
-                hasCredit = false
+            creditResetsAt = nil
+            hasCredit = false
         }
 
         let session = response.fiveHour?.utilization
@@ -292,8 +296,7 @@ final class ClaudeService: UsageDisplaying {
     }
 
     static func parseDate(_ text: String) -> Date? {
-        let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
-        return (try? fractional.parse(text)) ?? (try? Date.ISO8601FormatStyle().parse(text))
+        UsageMath.parseISO8601Date(text)
     }
 
     private func request(url: String, cookieHeader: String) async throws(UsageFailure.Kind) -> Data {
@@ -311,5 +314,20 @@ final class ClaudeService: UsageDisplaying {
             guard let self, self.session.refreshesOnTick else { return }
             await self.refresh()
         }
+    }
+}
+
+extension ClaudeService {
+    var sessionWindow: UsageWindow? {
+        sessionResetsAt.flatMap { UsageWindow.fixedDuration(5 * 3600, endingAt: $0) }
+    }
+
+    var weeklyWindow: UsageWindow? {
+        weeklyResetsAt.flatMap { UsageWindow.fixedDuration(7 * 86400, endingAt: $0) }
+    }
+
+    var creditWindow: UsageWindow? {
+        guard creditLimitDollars > 0, let creditResetsAt else { return nil }
+        return UsageWindow.calendarMonth(endingAt: creditResetsAt)
     }
 }

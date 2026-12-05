@@ -12,11 +12,18 @@ struct ClaudeUsageCardView: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             } else {
+                let now = Date()
+
                 if claudeService.hasSession && claudeService.showsUsageBar(ClaudeUsagePool.session.rawValue) {
                     UsagePoolRow(
                         title: "Session (5h)",
                         percent: claudeService.sessionPercent,
-                        resetsAt: claudeService.sessionResetsAt
+                        resetsAt: claudeService.sessionResetsAt,
+                        pace: UsagePace.calculate(
+                            percentUsed: claudeService.sessionPercent,
+                            window: claudeService.sessionWindow,
+                            now: now
+                        )
                     )
                 }
 
@@ -24,7 +31,12 @@ struct ClaudeUsageCardView: View {
                     UsagePoolRow(
                         title: "Weekly",
                         percent: claudeService.weeklyPercent,
-                        resetsAt: claudeService.weeklyResetsAt
+                        resetsAt: claudeService.weeklyResetsAt,
+                        pace: UsagePace.calculate(
+                            percentUsed: claudeService.weeklyPercent,
+                            window: claudeService.weeklyWindow,
+                            now: now
+                        )
                     )
                 }
 
@@ -40,13 +52,19 @@ struct ClaudeUsageCardView: View {
                 }
 
                 if claudeService.hasCredit && claudeService.showsUsageBar(ClaudeUsagePool.credit.rawValue) {
+                    let creditPercent = UsageMath.percentUsed(
+                        used: claudeService.creditUsedDollars,
+                        limit: claudeService.creditLimitDollars
+                    )
                     UsagePoolRow(
                         title: "Credit",
-                        percent: UsageMath.percentUsed(
-                            used: claudeService.creditUsedDollars,
-                            limit: claudeService.creditLimitDollars
-                        ),
-                        detail: claudeService.detailText(for: .credit)
+                        percent: creditPercent,
+                        detail: claudeService.detailText(for: .credit),
+                        pace: UsagePace.calculate(
+                            percentUsed: creditPercent,
+                            window: claudeService.creditWindow,
+                            now: now
+                        )
                     )
                 }
             }

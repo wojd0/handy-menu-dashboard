@@ -27,6 +27,8 @@ final class CursorService: UsageDisplaying {
     var monthlyLimitDollars: Int = 0
     var isUnlimited = false
     var userName: String?
+    var billingCycleStart: Date?
+    var billingCycleEnd: Date?
 
     @ObservationIgnored private let session: UsageSession
     @ObservationIgnored private let refreshLoop = RefreshLoop()
@@ -72,6 +74,12 @@ final class CursorService: UsageDisplaying {
     var isOverLimit: Bool { reading.isOverLimit }
 
     var detailText: String { reading.detailText }
+
+    func usageWindow(at now: Date = Date()) -> UsageWindow? {
+        guard !isUnlimited, monthlyLimitDollars > 0,
+              let billingCycleStart, let billingCycleEnd else { return nil }
+        return UsageWindow(start: billingCycleStart, end: billingCycleEnd)
+    }
 
     var isActive: Bool { isAuthenticated && isEnabled }
 
@@ -127,6 +135,8 @@ final class CursorService: UsageDisplaying {
         monthlyLimitDollars = 0
         isUnlimited = false
         userName = nil
+        billingCycleStart = nil
+        billingCycleEnd = nil
         error = nil
         await WebAuthSession.clearAllWebsiteData(for: account.id)
     }
@@ -153,6 +163,8 @@ final class CursorService: UsageDisplaying {
         isUnlimited = summary.isUnlimited == true || overall.limit == nil
         spendCents = overall.used ?? 0
         monthlyLimitDollars = (overall.limit ?? 0) / 100
+        billingCycleStart = summary.billingCycleStart.flatMap(UsageMath.parseISO8601Date)
+        billingCycleEnd = summary.billingCycleEnd.flatMap(UsageMath.parseISO8601Date)
     }
 
     private func fetchUsageSummary(cookie: String) async throws -> CursorUsageSummaryResponse {

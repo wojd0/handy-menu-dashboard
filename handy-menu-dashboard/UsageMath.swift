@@ -46,6 +46,18 @@ enum UsageMath {
         return "Resets " + formatter.localizedString(for: date, relativeTo: now)
     }
 
+    static func parseISO8601Date(_ text: String) -> Date? {
+        let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        if let date = try? fractional.parse(text) {
+            return date
+        }
+        if let date = try? Date.ISO8601FormatStyle().parse(text) {
+            return date
+        }
+        let dateOnly = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()
+        return try? dateOnly.parse(text)
+    }
+
     static func dollars(amountMinor: Int, exponent: Int) -> Double {
         Double(amountMinor) / pow(10.0, Double(exponent))
     }
@@ -112,6 +124,8 @@ struct CopilotEntitlementResponse: Decodable {
 
     struct Quotas: Decodable {
         let remaining: Remaining?
+        let resetDate: String?
+        let resetDateUtc: String?
         let premiumInteractionsQuota: PremiumInteractionsQuota?
     }
 
@@ -186,6 +200,8 @@ struct CursorUsageSummaryResponse: Decodable {
         let overall: UsagePool?
     }
 
+    let billingCycleStart: String?
+    let billingCycleEnd: String?
     let isUnlimited: Bool?
     let individualUsage: IndividualUsage?
 }

@@ -24,6 +24,8 @@ struct CursorUsageSummaryTests {
 
         let response = try JSONDecoder().decode(CursorUsageSummaryResponse.self, from: data)
 
+        #expect(response.billingCycleStart == "2026-07-01T00:00:00.000Z")
+        #expect(response.billingCycleEnd == "2026-08-01T00:00:00.000Z")
         #expect(response.isUnlimited == false)
         #expect(response.individualUsage?.overall?.used == 5000)
         #expect(response.individualUsage?.overall?.limit == 160000)

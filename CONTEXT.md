@@ -151,6 +151,10 @@ and Claude share an amount style but not a detail style.
 **UsageBar** — one usage row with a progress bar in the popover: a Claude pool, an Antigravity window, or
 the single bar of Cursor, Copilot and ChatGPT. The user can hide each bar in Settings. All bars show by default.
 
+**UsagePace / UsageWindow** — the expected elapsed fraction of a provider's active billing or rolling reset
+window, rendered in the popover as a vertical pace marker bar on `UsageProgressBar` and a `"speed"` (ahead) or
+`"speed_2"` (behind) template icon next to the pool name or card title.
+
 **UsageSession** — owns the refresh envelope (`run(load:apply:unexpected:)`: the cookie preamble, the
 loading flag, the staleness guard, the catch) and the credential lifecycle. Owns the enabled flag,
 display mode and hidden usage bars via **ProviderPreferences**. Does *not* own the refresh loop — that would form a

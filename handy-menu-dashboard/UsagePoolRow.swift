@@ -5,15 +5,22 @@ struct UsagePoolRow: View {
     let percent: Double
     var detail: String?
     var resetsAt: Date?
+    var pace: UsagePace?
 
     var body: some View {
         let isOverLimit = UsageMath.isOverLimit(percentUsed: percent)
 
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(.primary)
+                HStack(alignment: .center, spacing: 5) {
+                    Text(title)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.primary)
+
+                    if let pace {
+                        UsagePaceIcon(pace: pace)
+                    }
+                }
 
                 Spacer()
 
@@ -35,7 +42,11 @@ struct UsagePoolRow: View {
                     .foregroundStyle(.secondary)
             }
 
-            UsageProgressBar(percentage: percent, isOverLimit: isOverLimit)
+            UsageProgressBar(
+                percentage: percent,
+                isOverLimit: isOverLimit,
+                pacePercent: pace?.expectedPercent
+            )
         }
     }
 }

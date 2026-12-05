@@ -93,6 +93,14 @@ struct DashboardView: View {
 
     private func usageCard(_ service: any UsageDisplaying) -> some View {
         let reading = service.reading
+        let now = Date()
+        let pace = reading.isUnlimited
+            ? nil
+            : UsagePace.calculate(
+                percentUsed: reading.percentUsed,
+                window: service.usageWindow(at: now),
+                now: now
+            )
 
         return UsageCardView(
             account: service.account,
@@ -101,7 +109,8 @@ struct DashboardView: View {
             subtitle: service.subtitle,
             isOverLimit: reading.isOverLimit,
             isUnlimited: reading.isUnlimited,
-            error: service.error
+            error: service.error,
+            pace: pace
         )
     }
 

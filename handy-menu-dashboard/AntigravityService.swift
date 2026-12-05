@@ -321,4 +321,20 @@ extension AntigravityQuotaResponse.Window {
         default: label ?? id
         }
     }
+
+    var usageWindow: UsageWindow? {
+        guard let resetsAt else { return nil }
+        switch period {
+        case "5h":
+            return UsageWindow.fixedDuration(5 * 3600, endingAt: resetsAt)
+        case "daily":
+            return UsageWindow.fixedDuration(24 * 3600, endingAt: resetsAt)
+        case "weekly":
+            return UsageWindow.fixedDuration(7 * 86400, endingAt: resetsAt)
+        case "monthly":
+            return UsageWindow.calendarMonth(endingAt: resetsAt)
+        default:
+            return nil
+        }
+    }
 }

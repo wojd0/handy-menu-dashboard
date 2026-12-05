@@ -17,6 +17,7 @@ protocol UsageDisplaying: AnyObject, Observable {
     var menuBarText: String { get }
     var isActive: Bool { get }
     var credentialHeader: String? { get }
+    func usageWindow(at now: Date) -> UsageWindow?
     func refresh() async
     func clearCredentials() async
     func adoptBrowserCookies(_ cookies: [HTTPCookie], ifAllowed: @escaping @MainActor () -> Bool) async -> LoginOutcome
@@ -36,6 +37,7 @@ extension UsageDisplaying {
     }
 
     var usageBars: [UsageBar] { [.primary] }
+    func usageWindow(at now: Date) -> UsageWindow? { nil }
 
     func showsUsageBar(_ id: String) -> Bool {
         !hiddenUsageBars.contains(id)

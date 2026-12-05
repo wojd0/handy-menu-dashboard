@@ -27,6 +27,7 @@ final class CopilotService: UsageDisplaying {
     var creditsTotal: Double = 0
     var creditsRemaining: Double = 0
     var isUnlimited = false
+    var resetsAt: Date?
 
     @ObservationIgnored private let session: UsageSession
     @ObservationIgnored private let refreshLoop = RefreshLoop()
@@ -68,6 +69,11 @@ final class CopilotService: UsageDisplaying {
     }
 
     var detailText: String { reading.detailText }
+
+    func usageWindow(at now: Date = Date()) -> UsageWindow? {
+        guard !isUnlimited, creditsTotal > 0, let resetsAt else { return nil }
+        return UsageWindow.calendarMonth(endingAt: resetsAt)
+    }
 
     var menuBarFragment: String {
         menuBarFragment(displayMode: .monetary)
@@ -154,6 +160,7 @@ final class CopilotService: UsageDisplaying {
         creditsTotal = 0
         creditsRemaining = 0
         isUnlimited = false
+        resetsAt = nil
         error = nil
         await WebAuthSession.clearAllWebsiteData(for: account.id)
     }
@@ -197,12 +204,16 @@ final class CopilotService: UsageDisplaying {
             throw UsageFailure.Kind.rejected(Self.noQuotaMessage)
         }
 
+        let resetsAt = response.quotas.resetDateUtc.flatMap(UsageMath.parseISO8601Date)
+            ?? response.quotas.resetDate.flatMap(UsageMath.parseISO8601Date)
+
         return UsageSnapshot(
             used: quota.used,
             total: quota.total,
             remaining: response.quotas.remaining?.premiumInteractions
                 ?? max(0, quota.total - quota.used),
-            unlimited: unlimited
+            unlimited: unlimited,
+            resetsAt: resetsAt
         )
     }
 
@@ -211,6 +222,7 @@ final class CopilotService: UsageDisplaying {
         creditsTotal = snapshot.total
         creditsRemaining = snapshot.remaining
         isUnlimited = snapshot.unlimited
+        resetsAt = snapshot.resetsAt
     }
 
     private func startAutoRefresh() {
@@ -225,5 +237,6 @@ final class CopilotService: UsageDisplaying {
         let total: Double
         let remaining: Double
         let unlimited: Bool
+        let resetsAt: Date?
     }
 }
