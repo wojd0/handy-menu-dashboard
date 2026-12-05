@@ -9,7 +9,7 @@ struct AntigravityUsageCardView: View {
 
             if let error = service.error {
                 Text(error)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.red)
             } else {
                 let now = Date()
@@ -19,7 +19,7 @@ struct AntigravityUsageCardView: View {
                     if !windows.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(group.name)
-                                .font(.caption.weight(.semibold))
+                                .font(.callout.weight(.semibold))
                                 .foregroundStyle(.secondary)
 
                             ForEach(windows, id: \.id) { window in

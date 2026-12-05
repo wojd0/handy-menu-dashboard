@@ -14,7 +14,7 @@ struct UsagePoolRow: View {
             HStack(alignment: .firstTextBaseline) {
                 HStack(alignment: .center, spacing: 5) {
                     Text(title)
-                        .font(.body.weight(.medium))
+                        .font(.body)
                         .foregroundStyle(.primary)
 
                     if let pace {
@@ -25,20 +25,20 @@ struct UsagePoolRow: View {
                 Spacer()
 
                 Text(UsageMath.menuBarPercentFragment(percent: percent))
-                    .font(.system(.body, design: .rounded).weight(.semibold))
+                    .font(.body)
                     .monospacedDigit()
                     .foregroundStyle(isOverLimit ? .red : .primary)
             }
 
             if let detail {
                 Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.primary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
 
             if let resetsAt {
                 Text(UsageMath.resetText(for: resetsAt))
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
 

@@ -12,34 +12,38 @@ struct UsageCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 6) {
-                ProviderTitle(account: account)
+            HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .center, spacing: 6) {
+                    ProviderTitle(account: account)
 
-                if error == nil, !isUnlimited, let pace {
-                    UsagePaceIcon(pace: pace)
+                    if error == nil, !isUnlimited, let pace {
+                        UsagePaceIcon(pace: pace)
+                    }
+                }
+
+                if error == nil {
+                    Spacer()
+
+                    Text(UsageMath.menuBarPercentFragment(percent: percentUsed, isUnlimited: isUnlimited))
+                        .font(.body)
+                        .monospacedDigit()
+                        .foregroundStyle(isOverLimit ? .red : .primary)
                 }
             }
 
             if let error {
                 Text(error)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.red)
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(UsageMath.menuBarPercentFragment(percent: percentUsed, isUnlimited: isUnlimited))
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(isOverLimit ? .red : .primary)
-                }
-
                 Text(detailText)
-                    .font(.callout)
+                    .font(.body)
                     .foregroundStyle(.primary)
 
                 if let subtitle {
                     Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
 
                 if !isUnlimited {

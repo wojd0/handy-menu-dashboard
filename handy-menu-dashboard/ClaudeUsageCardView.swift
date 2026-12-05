@@ -9,7 +9,7 @@ struct ClaudeUsageCardView: View {
 
             if let error = claudeService.error {
                 Text(error)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.red)
             } else {
                 let now = Date()

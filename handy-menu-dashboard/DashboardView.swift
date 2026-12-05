@@ -14,8 +14,8 @@ struct DashboardView: View {
                         .font(.headline)
                         .foregroundStyle(.secondary)
                     Text("Open Settings to connect your accounts")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
@@ -61,8 +61,9 @@ struct DashboardView: View {
                 Button("Quit") {
                     NSApplication.shared.terminate(nil)
                 }
+                .font(.body)
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.primary)
             }
         }
         .padding(20)
