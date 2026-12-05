@@ -100,8 +100,10 @@ struct ProviderPreferencesTests {
         #expect(ProviderPreferences.claudeUsagePool(for: .claude, in: store) == .usageLimit)
 
         ProviderPreferences.setClaudeUsagePool(.combined, for: .claude, in: store)
-
         #expect(ProviderPreferences.claudeUsagePool(for: .claude, in: store) == .combined)
+
+        ProviderPreferences.setClaudeUsagePool(.mostUsed, for: .claude, in: store)
+        #expect(ProviderPreferences.claudeUsagePool(for: .claude, in: store) == .mostUsed)
     }
 
     @Test func theSessionPersistsWhatTheToggleSets() {

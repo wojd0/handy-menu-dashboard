@@ -443,14 +443,16 @@ extension ClaudeUsageTests {
     @Test func availableUsagePoolsListOnlyPoolsWithData() {
         let service = makeService()
         service.hasSession = true
+        #expect(service.availableUsagePools == [.session])
+
         service.hasWeekly = true
         service.hasCredit = true
 
-        #expect(service.availableUsagePools == [.credit, .session, .weekly])
+        #expect(service.availableUsagePools == [.mostUsed, .credit, .session, .weekly])
 
         service.hasSpend = true
 
-        #expect(service.availableUsagePools == [.usageLimit, .credit, .combined, .session, .weekly])
+        #expect(service.availableUsagePools == [.mostUsed, .usageLimit, .credit, .combined, .session, .weekly])
     }
 
     @Test func sessionAndWeeklyUsagePoolsReadPercentWindows() {

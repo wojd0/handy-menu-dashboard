@@ -63,9 +63,9 @@ The menu bar shows the window with the highest percent used in the pool type and
 not change the saved choice.
 
 **Usage pool** — which pool the menu bar reports. Only Claude and Antigravity have one.
-Claude's usage pools are General, Credit, Combined, Session or
-Weekly. Settings lists only the usage pools that have data.
-Combined needs both spend and credit. If the chosen pool has no data, the menu bar uses the first
+Claude's usage pools are Most Used, General, Credit, Combined, Session or
+Weekly. Settings lists only the usage pools that have data. Most Used needs more than one pool and reports the pool
+with the highest percent used. Combined needs both spend and credit. If the chosen pool has no data, the menu bar uses the first
 available pool in this order: Session, Weekly, General, Credit. The saved choice does not change.
 This is `resolvedUsagePool`.
 

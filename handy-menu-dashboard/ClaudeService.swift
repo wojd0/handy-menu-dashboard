@@ -2,6 +2,7 @@ import Foundation
 import Observation
 
 enum ClaudeUsagePool: String, CaseIterable, Identifiable {
+    case mostUsed
     case usageLimit
     case credit
     case combined
@@ -12,6 +13,7 @@ enum ClaudeUsagePool: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
+        case .mostUsed: "Most Used"
         case .usageLimit: "General"
         case .credit: "Credit"
         case .combined: "Combined"
@@ -70,14 +72,18 @@ final class ClaudeService: UsageDisplaying {
     var hasSession = false
     var hasWeekly = false
 
-    var usageBars: [UsageBar] {
+    private var presentIndividualPools: [ClaudeUsagePool] {
         let pools: [(pool: ClaudeUsagePool, isPresent: Bool)] = [
             (.session, hasSession),
             (.weekly, hasWeekly),
             (.usageLimit, hasSpend),
             (.credit, hasCredit)
         ]
-        return pools.filter(\.isPresent).map { UsageBar(id: $0.pool.rawValue, title: $0.pool.label) }
+        return pools.filter(\.isPresent).map(\.pool)
+    }
+
+    var usageBars: [UsageBar] {
+        presentIndividualPools.map { UsageBar(id: $0.rawValue, title: $0.label) }
     }
 
     private var storedUsagePool: ClaudeUsagePool
@@ -111,15 +117,12 @@ final class ClaudeService: UsageDisplaying {
 
     var resolvedUsagePool: ClaudeUsagePool {
         if hasPool(for: usagePool) { return usagePool }
-        if hasSession { return .session }
-        if hasWeekly { return .weekly }
-        if hasSpend { return .usageLimit }
-        if hasCredit { return .credit }
-        return usagePool
+        return presentIndividualPools.first ?? usagePool
     }
 
     func hasPool(for usagePool: ClaudeUsagePool) -> Bool {
         switch usagePool {
+        case .mostUsed: presentIndividualPools.count > 1
         case .usageLimit: hasSpend
         case .credit: hasCredit
         case .combined: hasSpend && hasCredit
@@ -128,8 +131,18 @@ final class ClaudeService: UsageDisplaying {
         }
     }
 
+    private var mostUsedPool: ClaudeUsagePool? {
+        presentIndividualPools.max { reading(for: $0).percentUsed < reading(for: $1).percentUsed }
+    }
+
     func reading(for usagePool: ClaudeUsagePool) -> UsageReading {
         switch usagePool {
+        case .mostUsed:
+            if let pool = mostUsedPool {
+                reading(for: pool)
+            } else {
+                UsageReading(used: 0, limit: 0, amountStyle: .percent, detailStyle: .percent)
+            }
         case .usageLimit:
             makeReading(used: spendUsedDollars, limit: spendLimitDollars)
         case .credit:

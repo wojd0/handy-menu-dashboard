@@ -138,7 +138,8 @@ See `CONTEXT.md` for the domain glossary and `docs/adr/` for decisions that shou
   **credit** (monthly dollar pool; the payload key is obfuscated and changes, so
   `ClaudeUsageResponse` takes `cinder_cove` or the first other object with `limit_dollars`), and the
   subscription windows **session** (`five_hour`) and **weekly** (`seven_day`), which report percent only.
-  Five usage pools (`usageLimit`, `credit`, `combined`, `session`, `weekly`). Each refresh replaces all pools, so
+  Six usage pools (`mostUsed`, `usageLimit`, `credit`, `combined`, `session`, `weekly`). `mostUsed` is offered when
+  more than one pool has data and reports the pool with the highest percent used. Each refresh replaces all pools, so
   a pool that leaves the payload clears. `resolvedUsagePool` falls back to session, then weekly, when the chosen pool is empty.
 - **ChatGPTService** — Fetches monthly credits from the account's spend-control endpoint. Refreshes the bearer
   token through the session endpoint and verifies its account claim against the `_account` cookie.

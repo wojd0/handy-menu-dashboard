@@ -103,9 +103,90 @@ struct ClaudeUsagePoolTests {
         #expect(service.resolvedUsagePool == .combined)
     }
 
+    @Test func mostUsedReportsTheHighestPercentUsedPool() {
+        let service = ClaudeService(
+            keychain: InMemoryKeychainStore(),
+            autoRefresh: false,
+            preferences: InMemoryPreferenceStore()
+        )
+        service.isAuthenticated = true
+        service.isEnabled = true
+        service.usagePool = .mostUsed
+        service.hasSession = true
+        service.sessionPercent = 25
+        service.hasWeekly = true
+        service.weeklyPercent = 60
+
+        #expect(service.availableUsagePools == [.mostUsed, .session, .weekly])
+        #expect(service.resolvedUsagePool == .mostUsed)
+        #expect(service.menuBarText == "60%")
+        #expect(service.monetaryLabel == nil)
+
+        service.hasCredit = true
+        service.creditUsedDollars = 80
+        service.creditLimitDollars = 100
+        #expect(service.menuBarText == "$80/100")
+        #expect(service.monetaryLabel == "Dollars")
+
+        service.menuBarDisplayMode = .percentUsed
+        #expect(service.menuBarText == "80%")
+
+        service.menuBarDisplayMode = .percentRemaining
+        #expect(service.menuBarText == "20%")
+
+        service.hasSpend = true
+        service.spendUsedDollars = 150
+        service.spendLimitDollars = 100
+        #expect(service.percentUsed(for: .mostUsed) == 150)
+        #expect(service.percentRemaining(for: .mostUsed) == -50)
+        #expect(service.menuBarText == "-50%")
+    }
+
+    @Test func mostUsedBreaksTiesByPoolPriority() {
+        let service = ClaudeService(
+            keychain: InMemoryKeychainStore(),
+            autoRefresh: false,
+            preferences: InMemoryPreferenceStore()
+        )
+        service.usagePool = .mostUsed
+        service.hasSession = true
+        service.sessionPercent = 40
+        service.hasCredit = true
+        service.creditUsedDollars = 40
+        service.creditLimitDollars = 100
+
+        #expect(service.reading.amountStyle == .percent)
+        #expect(service.monetaryLabel == nil)
+    }
+
+    @Test func mostUsedReturnsWhenASecondPoolBecomesAvailable() async {
+        var payload = payload(for: .session)
+        let keychain = InMemoryKeychainStore()
+        keychain.saveString(key: .claudeCookies, value: "sessionKey=test; lastActiveOrg=test-org")
+        let service = ClaudeService(
+            keychain: keychain,
+            dataLoader: { request in try httpResponse(for: request, json: payload) },
+            autoRefresh: false,
+            preferences: InMemoryPreferenceStore(["claudeMenuBarBaseline": "mostUsed"])
+        )
+        service.menuBarDisplayMode = .percentUsed
+
+        await service.refresh()
+        #expect(service.availableUsagePools == [.session])
+        #expect(service.resolvedUsagePool == .session)
+        #expect(service.menuBarText == "17%")
+
+        payload["seven_day"] = ["utilization": 55]
+        await service.refresh()
+
+        #expect(service.availableUsagePools == [.mostUsed, .session, .weekly])
+        #expect(service.resolvedUsagePool == .mostUsed)
+        #expect(service.menuBarText == "55%")
+    }
+
     private func payload(for pool: ClaudeUsagePool) -> [String: Any] {
         switch pool {
-        case .usageLimit, .combined:
+        case .mostUsed, .usageLimit, .combined:
             ["spend": [
                 "used": ["amount_minor": 8420, "exponent": 2],
                 "limit": ["amount_minor": 50000, "exponent": 2],
