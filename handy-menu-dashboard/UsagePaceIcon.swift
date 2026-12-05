@@ -9,7 +9,7 @@ struct UsagePaceIcon: View {
             .resizable()
             .scaledToFit()
             .frame(width: 15, height: 15)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.primary)
             .help(pace.helpText)
             .accessibilityLabel(pace.helpText)
     }

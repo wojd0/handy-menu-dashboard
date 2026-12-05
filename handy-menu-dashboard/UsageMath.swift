@@ -24,9 +24,11 @@ enum UsageMath {
         return 100 - percentUsed(used: used, limit: limit)
     }
 
-    static func resetText(for date: Date, now: Date = Date()) -> String {
+    static func resetText(for date: Date, now: Date = Date(), timeZone: TimeZone = .current) -> String {
         let seconds = date.timeIntervalSince(now)
-        guard seconds > 0 else { return "Resets now" }
+        guard seconds > 0 else { return "Reset now" }
+
+        let time = ", at " + clockTime(date, timeZone: timeZone)
 
         let sixHours: TimeInterval = 6 * 3600
         if seconds < sixHours {
@@ -34,16 +36,25 @@ enum UsageMath {
             let hours = totalMinutes / 60
             let minutes = totalMinutes % 60
             switch (hours, minutes) {
-            case (0, _): return "Resets in \(minutes)m"
-            case (_, 0): return "Resets in \(hours)h"
-            default: return "Resets in \(hours)h \(minutes)m"
+            case (0, _): return "Reset in \(minutes)m" + time
+            case (_, 0): return "Reset in \(hours)h" + time
+            default: return "Reset in \(hours)h \(minutes)m" + time
             }
         }
 
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .full
         formatter.dateTimeStyle = .named
-        return "Resets " + formatter.localizedString(for: date, relativeTo: now)
+        let relative = "Reset " + formatter.localizedString(for: date, relativeTo: now)
+        return seconds < 86400 ? relative + time : relative
+    }
+
+    private static func clockTime(_ date: Date, timeZone: TimeZone) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
     }
 
     static func parseISO8601Date(_ text: String) -> Date? {

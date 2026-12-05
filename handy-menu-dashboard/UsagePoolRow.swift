@@ -38,8 +38,8 @@ struct UsagePoolRow: View {
 
             if let resetsAt {
                 Text(UsageMath.resetText(for: resetsAt))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(.primary)
             }
 
             UsageProgressBar(
