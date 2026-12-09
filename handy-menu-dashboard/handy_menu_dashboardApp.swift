@@ -67,31 +67,57 @@ struct MenuBarLabel: View {
     }
 
     private func renderImage(lines: [MenuBarLine], showsWarning: Bool) -> NSImage? {
+        Self.renderImage(
+            lines: lines,
+            showsWarning: showsWarning,
+            colorScheme: colorScheme,
+            displayScale: displayScale
+        )
+    }
+
+    static func renderImage(
+        lines: [MenuBarLine],
+        showsWarning: Bool,
+        colorScheme: ColorScheme,
+        displayScale: CGFloat
+    ) -> NSImage? {
         guard !lines.isEmpty || showsWarning else { return nil }
 
         let columns = MenuBarLayout.columns(from: lines)
         let maximumRowCount = columns.map(\.count).max() ?? 1
-        let fontSize: CGFloat = maximumRowCount == 1 ? 11 : 9
-        let borderWidth: CGFloat = 1
-        let cornerRadius: CGFloat = maximumRowCount == 1 ? 3 : 2.5
-        let horizontalPadding: CGFloat = maximumRowCount == 1 ? 3.5 : 2.5
-        let verticalPadding: CGFloat = maximumRowCount == 1 ? 1 : 0
-        let rowSpacing: CGFloat = 1
+        let fontSize: CGFloat = maximumRowCount == 1 ? 12.5 : 10
+        let borderWidth: CGFloat = 1.5
+        let cornerRadius: CGFloat = maximumRowCount == 1 ? 3.5 : 3
+        let horizontalPadding: CGFloat = maximumRowCount == 1 ? 4.5 : 3.5
+        let boxHeight: CGFloat = maximumRowCount == 1 ? 18 : 12
         let renderer = ImageRenderer(content:
             HStack(alignment: .center, spacing: 4) {
                 ForEach(columns.indices, id: \.self) { columnIndex in
-                    VStack(alignment: .leading, spacing: rowSpacing) {
-                        ForEach(columns[columnIndex].indices, id: \.self) { rowIndex in
-                            let line = columns[columnIndex][rowIndex]
+                    let column = columns[columnIndex]
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(column.indices, id: \.self) { rowIndex in
+                            let line = column[rowIndex]
+                            let position = MenuBarBoxPosition.position(rowIndex: rowIndex, rowCount: column.count)
                             Text(line.text)
                                 .padding(.horizontal, horizontalPadding)
-                                .padding(.vertical, verticalPadding)
+                                .padding(.top, position.hasTopBorder ? borderWidth : 0)
+                                .padding(.bottom, position.hasBottomBorder ? borderWidth : 0)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: boxHeight)
                                 .overlay {
-                                    RoundedRectangle(cornerRadius: cornerRadius)
-                                        .strokeBorder(line.color, lineWidth: borderWidth)
+                                    MenuBarBoxBorder(
+                                        position: position,
+                                        cornerRadius: cornerRadius,
+                                        lineWidth: borderWidth
+                                    )
+                                    .stroke(
+                                        line.color,
+                                        style: StrokeStyle(lineWidth: borderWidth, lineCap: .butt, lineJoin: .round)
+                                    )
                                 }
                         }
                     }
+                    .fixedSize(horizontal: true, vertical: false)
                 }
 
                 if showsWarning {
@@ -112,9 +138,104 @@ struct MenuBarLabel: View {
     }
 }
 
-private struct MenuBarLine {
+struct MenuBarLine {
     let color: Color
     let text: String
+}
+
+enum MenuBarBoxPosition: Equatable {
+    case standalone
+    case top
+    case middle
+    case bottom
+
+    static func position(rowIndex: Int, rowCount: Int) -> Self {
+        guard rowCount > 1 else { return .standalone }
+        if rowIndex == 0 { return .top }
+        if rowIndex == rowCount - 1 { return .bottom }
+        return .middle
+    }
+
+    var hasTopBorder: Bool {
+        self == .standalone || self == .top
+    }
+
+    var hasBottomBorder: Bool {
+        self == .standalone || self == .bottom
+    }
+}
+
+struct MenuBarBoxBorder: Shape {
+    let position: MenuBarBoxPosition
+    let cornerRadius: CGFloat
+    let lineWidth: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let half = lineWidth / 2
+        let minX = rect.minX + half
+        let maxX = rect.maxX - half
+        let minY = rect.minY + half
+        let maxY = rect.maxY - half
+        let radius = min(cornerRadius, (maxX - minX) / 2, (rect.height - half) / 2)
+
+        switch position {
+        case .standalone:
+            let insetRect = rect.insetBy(dx: half, dy: half)
+            return Path(roundedRect: insetRect, cornerRadius: min(cornerRadius, insetRect.width / 2, insetRect.height / 2))
+
+        case .top:
+            var path = Path()
+            path.move(to: CGPoint(x: minX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: minX, y: minY + radius))
+            path.addArc(
+                center: CGPoint(x: minX + radius, y: minY + radius),
+                radius: radius,
+                startAngle: .degrees(180),
+                endAngle: .degrees(270),
+                clockwise: false
+            )
+            path.addLine(to: CGPoint(x: maxX - radius, y: minY))
+            path.addArc(
+                center: CGPoint(x: maxX - radius, y: minY + radius),
+                radius: radius,
+                startAngle: .degrees(270),
+                endAngle: .degrees(0),
+                clockwise: false
+            )
+            path.addLine(to: CGPoint(x: maxX, y: rect.maxY))
+            return path
+
+        case .middle:
+            var path = Path()
+            path.move(to: CGPoint(x: minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: minX, y: rect.maxY))
+            path.move(to: CGPoint(x: maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: maxX, y: rect.maxY))
+            return path
+
+        case .bottom:
+            var path = Path()
+            path.move(to: CGPoint(x: minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: minX, y: maxY - radius))
+            path.addArc(
+                center: CGPoint(x: minX + radius, y: maxY - radius),
+                radius: radius,
+                startAngle: .degrees(180),
+                endAngle: .degrees(90),
+                clockwise: true
+            )
+            path.addLine(to: CGPoint(x: maxX - radius, y: maxY))
+            path.addArc(
+                center: CGPoint(x: maxX - radius, y: maxY - radius),
+                radius: radius,
+                startAngle: .degrees(90),
+                endAngle: .degrees(0),
+                clockwise: true
+            )
+            path.addLine(to: CGPoint(x: maxX, y: rect.minY))
+            return path
+        }
+    }
 }
 
 enum MenuBarLayout {
