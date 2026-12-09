@@ -73,29 +73,32 @@ struct UsagePaceTests {
 
         let ahead = try #require(UsagePace.calculate(percentUsed: 50, window: window, now: quarterNow))
         #expect(ahead.status == .ahead)
-        #expect(ahead.iconAssetName == "speed")
-        #expect(ahead.helpText == "Ahead of pace (25% expected)")
+        #expect(ahead.helpText == "Pace marker: 25% expected (ahead of pace)")
         #expect(abs(ahead.expectedPercent - 25) < 0.0001)
 
         let behind = try #require(UsagePace.calculate(percentUsed: 20, window: window, now: quarterNow))
         #expect(behind.status == .behind)
-        #expect(behind.iconAssetName == "speed_2")
-        #expect(behind.helpText == "Behind pace (25% expected)")
+        #expect(behind.helpText == "Pace marker: 25% expected (behind pace)")
 
         let equal = try #require(UsagePace.calculate(percentUsed: 25, window: window, now: quarterNow))
         #expect(equal.status == .behind)
-        #expect(equal.iconAssetName == "speed_2")
 
         let overLimit = try #require(UsagePace.calculate(percentUsed: 125, window: window, now: quarterNow))
         #expect(overLimit.status == .ahead)
-        #expect(overLimit.iconAssetName == "speed")
 
         #expect(UsagePace.calculate(percentUsed: 50, window: nil, now: quarterNow) == nil)
     }
 
-    @Test func speedAndSpeed2ImageAssetsLoad() {
-        #expect(NSImage(named: "speed") != nil)
-        #expect(NSImage(named: "speed_2") != nil)
+    @Test func progressBarKeepsOneToOneMinimumWidthAtZeroPercent() {
+        let barHeight = UsageProgressBar.barHeight
+
+        #expect(UsageProgressBar.fillWidth(percentage: 0, totalWidth: 200) == barHeight)
+        #expect(UsageProgressBar.fillWidth(percentage: -10, totalWidth: 200) == barHeight)
+        #expect(UsageProgressBar.fillWidth(percentage: 1, totalWidth: 200) == barHeight)
+        #expect(UsageProgressBar.fillWidth(percentage: 50, totalWidth: 200) == 100)
+        #expect(UsageProgressBar.fillWidth(percentage: 120, totalWidth: 200) == 200)
+        #expect(UsageProgressBar.fillWidth(percentage: 0, totalWidth: 4) == 4)
+        #expect(UsageProgressBar.fillWidth(percentage: 0, totalWidth: 0) == 0)
     }
 
     @Test func claudeExposesSessionWeeklyAndCreditWindows() async throws {

@@ -18,6 +18,7 @@ struct ClaudeUsageCardView: View {
                     UsagePoolRow(
                         title: "Session (5h)",
                         percent: claudeService.sessionPercent,
+                        color: claudeService.account.color,
                         resetsAt: claudeService.sessionResetsAt,
                         pace: UsagePace.calculate(
                             percentUsed: claudeService.sessionPercent,
@@ -31,6 +32,7 @@ struct ClaudeUsageCardView: View {
                     UsagePoolRow(
                         title: "Weekly",
                         percent: claudeService.weeklyPercent,
+                        color: claudeService.account.color,
                         resetsAt: claudeService.weeklyResetsAt,
                         pace: UsagePace.calculate(
                             percentUsed: claudeService.weeklyPercent,
@@ -47,6 +49,7 @@ struct ClaudeUsageCardView: View {
                             used: claudeService.spendUsedDollars,
                             limit: claudeService.spendLimitDollars
                         ),
+                        color: claudeService.account.color,
                         detail: claudeService.detailText(for: .usageLimit)
                     )
                 }
@@ -59,6 +62,7 @@ struct ClaudeUsageCardView: View {
                     UsagePoolRow(
                         title: "Credit",
                         percent: creditPercent,
+                        color: claudeService.account.color,
                         detail: claudeService.detailText(for: .credit),
                         pace: UsagePace.calculate(
                             percentUsed: creditPercent,

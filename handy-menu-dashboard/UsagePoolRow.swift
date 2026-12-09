@@ -3,6 +3,7 @@ import SwiftUI
 struct UsagePoolRow: View {
     let title: String
     let percent: Double
+    let color: AccountColor
     var detail: String?
     var resetsAt: Date?
     var pace: UsagePace?
@@ -12,15 +13,9 @@ struct UsagePoolRow: View {
 
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                HStack(alignment: .center, spacing: 5) {
-                    Text(title)
-                        .font(.body)
-                        .foregroundStyle(.primary)
-
-                    if let pace {
-                        UsagePaceIcon(pace: pace)
-                    }
-                }
+                Text(title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
 
                 Spacer()
 
@@ -44,8 +39,8 @@ struct UsagePoolRow: View {
 
             UsageProgressBar(
                 percentage: percent,
-                isOverLimit: isOverLimit,
-                pacePercent: pace?.expectedPercent
+                color: color,
+                pace: pace
             )
         }
     }

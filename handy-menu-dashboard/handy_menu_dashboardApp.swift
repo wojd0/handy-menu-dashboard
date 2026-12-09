@@ -71,35 +71,33 @@ struct MenuBarLabel: View {
 
         let columns = MenuBarLayout.columns(from: lines)
         let maximumRowCount = columns.map(\.count).max() ?? 1
-        let fontSize = min(11, 21 / CGFloat(maximumRowCount))
-        let pixelLength = 1 / displayScale
-        let underlineHeight = pixelLength
-        let underlineSpacing = pixelLength
-        let underlineDecorationHeight = underlineHeight + underlineSpacing
-        let columnHeight = (fontSize * 1.2 + underlineDecorationHeight) * CGFloat(maximumRowCount)
+        let fontSize: CGFloat = maximumRowCount == 1 ? 11 : 9
+        let borderWidth: CGFloat = 1
+        let cornerRadius: CGFloat = maximumRowCount == 1 ? 3 : 2.5
+        let horizontalPadding: CGFloat = maximumRowCount == 1 ? 3.5 : 2.5
+        let verticalPadding: CGFloat = maximumRowCount == 1 ? 1 : 0
+        let rowSpacing: CGFloat = 1
         let renderer = ImageRenderer(content:
-            HStack(alignment: .top, spacing: 4) {
+            HStack(alignment: .center, spacing: 4) {
                 ForEach(columns.indices, id: \.self) { columnIndex in
-                    VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: rowSpacing) {
                         ForEach(columns[columnIndex].indices, id: \.self) { rowIndex in
                             let line = columns[columnIndex][rowIndex]
                             Text(line.text)
-                                .padding(.bottom, underlineDecorationHeight)
-                                .overlay(alignment: .bottom) {
-                                    Rectangle()
-                                        .fill(line.color)
-                                        .frame(height: underlineHeight)
+                                .padding(.horizontal, horizontalPadding)
+                                .padding(.vertical, verticalPadding)
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: cornerRadius)
+                                        .strokeBorder(line.color, lineWidth: borderWidth)
                                 }
                         }
                     }
-                    .frame(height: columnHeight, alignment: .center)
                 }
 
                 if showsWarning {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: fontSize))
                         .foregroundStyle(.yellow)
-                        .frame(height: columnHeight, alignment: .center)
                 }
             }
             .font(.system(size: fontSize))

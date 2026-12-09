@@ -90,7 +90,7 @@ See `CONTEXT.md` for the domain glossary and `docs/adr/` for decisions that shou
 - **`UsageReading` / `AmountStyle` / `DetailStyle`** — The single definition of percent, over-limit, the
   menu-bar fragment and the dashboard detail string. Always dollars or credits, never cents.
 - **`UsagePace` / `UsageWindow`** — Pure value types computing expected usage progress within a billing or
-  reset window and classifying actual usage as ahead (`"speed"` icon) or behind (`"speed_2"` icon) pace.
+  reset window and classifying actual usage as ahead or behind pace for the progress bar's pace marker and tooltip.
 - **`UsageMath`** — Leaf formatting and generic percent maths only. It must not learn provider names again;
   it still holds the five `Decodable` response structs.
 - **`ProviderPreferences`** — The only owner of the `<account>Enabled`, `<account>MenuBarShowPercent`,
@@ -167,12 +167,12 @@ tick; Copilot, ChatGPT and Antigravity **discard** it. This is deliberate and pi
   through `ImageRenderer` — it reads `menuBarText` and `sessionUpdates.pending` (for the trailing
   warning icon), never `isLoading`, or every 3-minute refresh re-renders the whole image.
 - **DashboardView** — Popover with a usage card for each active account in saved order, settings gear and quit
-  button. `ProviderTitle` shows the account name and a dot in the account color. The menu bar underline also
-  uses the account color.
+  button. `ProviderTitle` shows the account name. The menu bar item draws a box around each value in the account color.
 - **UsageCardView** / **ClaudeUsageCardView** / **AntigravityUsageCardView** — One headline percentage plus a
   bar, versus pool rows: Claude's rows are gated on its `has*` flags, Antigravity's rows are grouped by model
   group. Both pool cards use **UsagePoolRow**.
-- **UsageProgressBar** — Gradient progress bar (green→yellow→orange→red).
+- **UsageProgressBar** — Progress bar filled with the account color (minimum 1:1 width at 0%) with an optional
+  pace marker bar and hover tooltip explaining the marker.
 - **SettingsView** — One card for each registered account plus the General section. You can reorder only the
   connected cards (by `AccountID`). The unconnected cards come last, with no drag handle and no "Show in menu
   bar widget" toggle. Each card has a "Log In" button that opens `AccountLoginView` for its account. If the account is

@@ -1,9 +1,11 @@
 import SwiftUI
 
 struct UsageProgressBar: View {
+    static let barHeight: CGFloat = 8
+
     let percentage: Double
-    let isOverLimit: Bool
-    var pacePercent: Double?
+    let color: AccountColor
+    var pace: UsagePace?
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -12,18 +14,24 @@ struct UsageProgressBar: View {
             ZStack(alignment: .leading) {
                 Capsule()
                     .fill(.quaternary)
-                    .frame(height: 8)
+                    .frame(height: Self.barHeight)
 
                 Capsule()
-                    .fill(barGradient)
+                    .fill(color.color)
+                    .overlay {
+                        if color.needsOutline {
+                            Capsule()
+                                .strokeBorder(.primary.opacity(0.35), lineWidth: 1)
+                        }
+                    }
                     .frame(
-                        width: max(0, min(percentage / 100, 1.0)) * geometry.size.width,
-                        height: 8
+                        width: Self.fillWidth(percentage: percentage, totalWidth: geometry.size.width),
+                        height: Self.barHeight
                     )
 
-                if let pacePercent {
+                if let pace {
                     let markerWidth: CGFloat = 2
-                    let fraction = max(0, min(pacePercent / 100, 1.0))
+                    let fraction = max(0, min(pace.expectedPercent / 100, 1.0))
                     let maxOffset = max(0, geometry.size.width - markerWidth)
                     let markerOffset = min(max(fraction * geometry.size.width - markerWidth / 2, 0), maxOffset)
 
@@ -36,23 +44,26 @@ struct UsageProgressBar: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .frame(height: pacePercent == nil ? 8 : 12)
+        .frame(height: pace == nil ? Self.barHeight : 12)
+        .optionalHelp(pace?.helpText)
     }
 
-    private var barGradient: some ShapeStyle {
-        if isOverLimit {
-            return AnyShapeStyle(Color.red)
+    static func fillWidth(percentage: Double, totalWidth: CGFloat) -> CGFloat {
+        guard totalWidth > 0 else { return 0 }
+        let fraction = max(0, min(percentage / 100, 1.0))
+        return min(totalWidth, max(barHeight, fraction * totalWidth))
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func optionalHelp(_ text: String?) -> some View {
+        if let text {
+            help(text)
+        } else {
+            self
         }
-        if percentage > 90 {
-            return AnyShapeStyle(LinearGradient(colors: [.orange, .red], startPoint: .leading, endPoint: .trailing))
-        }
-        if percentage > 75 {
-            return AnyShapeStyle(LinearGradient(colors: [.yellow, .orange], startPoint: .leading, endPoint: .trailing))
-        }
-        if percentage > 50 {
-            return AnyShapeStyle(LinearGradient(colors: [.green, .yellow], startPoint: .leading, endPoint: .trailing))
-        }
-        return AnyShapeStyle(LinearGradient(colors: [.green, .green], startPoint: .leading, endPoint: .trailing))
     }
 }

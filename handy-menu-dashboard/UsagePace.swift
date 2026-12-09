@@ -46,20 +46,13 @@ struct UsagePace: Equatable {
         actualPercent > expectedPercent ? .ahead : .behind
     }
 
-    var iconAssetName: String {
-        switch status {
-        case .ahead: "speed"
-        case .behind: "speed_2"
-        }
-    }
-
     var helpText: String {
         let expected = Int(expectedPercent.rounded())
         switch status {
         case .ahead:
-            return "Ahead of pace (\(expected)% expected)"
+            return "Pace marker: \(expected)% expected (ahead of pace)"
         case .behind:
-            return "Behind pace (\(expected)% expected)"
+            return "Pace marker: \(expected)% expected (behind pace)"
         }
     }
 

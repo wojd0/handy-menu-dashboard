@@ -2,25 +2,18 @@ import SwiftUI
 
 struct ProviderTitle: View {
     let name: String
-    let color: AccountColor
 
-    init(name: String, color: AccountColor) {
+    init(name: String) {
         self.name = name
-        self.color = color
     }
 
     init(account: Account) {
-        self.init(name: account.name, color: account.color)
+        self.init(name: account.name)
     }
 
     var body: some View {
-        HStack(spacing: 6) {
-            Text(name)
-                .font(.headline)
-
-            AccountColorDot(color: color, size: 8)
-                .accessibilityHidden(true)
-        }
+        Text(name)
+            .font(.headline)
     }
 }
 

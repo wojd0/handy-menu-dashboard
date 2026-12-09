@@ -26,6 +26,7 @@ struct AntigravityUsageCardView: View {
                                 UsagePoolRow(
                                     title: window.title,
                                     percent: window.percentUsed,
+                                    color: service.account.color,
                                     resetsAt: window.resetsAt,
                                     pace: UsagePace.calculate(
                                         percentUsed: window.percentUsed,
