@@ -24,37 +24,22 @@ enum UsageMath {
         return 100 - percentUsed(used: used, limit: limit)
     }
 
-    static func resetText(for date: Date, now: Date = Date(), timeZone: TimeZone = .current) -> String {
-        let seconds = date.timeIntervalSince(now)
-        guard seconds > 0 else { return "Reset now" }
+    static func resetText(for date: Date, now: Date = Date(), roundingUpToHour: Bool = false) -> String {
+        var seconds = Int(date.timeIntervalSince(now))
+        if roundingUpToHour, seconds > 0 {
+            seconds = (seconds + 3599) / 3600 * 3600
+        }
+        guard seconds > 0 else { return "0:00:00" }
 
-        let time = ", at " + clockTime(date, timeZone: timeZone)
-
-        let sixHours: TimeInterval = 6 * 3600
-        if seconds < sixHours {
-            let totalMinutes = max(1, Int(seconds / 60))
-            let hours = totalMinutes / 60
-            let minutes = totalMinutes % 60
-            switch (hours, minutes) {
-            case (0, _): return "Reset in \(minutes)m" + time
-            case (_, 0): return "Reset in \(hours)h" + time
-            default: return "Reset in \(hours)h \(minutes)m" + time
-            }
+        let days = seconds / 86400
+        if days >= 1 {
+            return days == 1 ? "1 day" : "\(days) days"
         }
 
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .full
-        formatter.dateTimeStyle = .named
-        let relative = "Reset " + formatter.localizedString(for: date, relativeTo: now)
-        return seconds < 86400 ? relative + time : relative
-    }
-
-    private static func clockTime(_ date: Date, timeZone: TimeZone) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
+        let hours = seconds / 3600
+        let minutes = (seconds % 3600) / 60
+        let remainder = seconds % 60
+        return String(format: "%d:%02d:%02d", hours, minutes, remainder)
     }
 
     static func parseISO8601Date(_ text: String) -> Date? {

@@ -423,21 +423,26 @@ extension ClaudeUsageTests {
         #expect(service.menuBarText == "$5/100")
     }
 
-    @Test func resetTextShowsHoursAndMinutesBelowSixHours() {
+    @Test func resetTextShowsClockBelowOneDay() {
         let now = Date(timeIntervalSince1970: 1_000_000)
 
-        let reset = now.addingTimeInterval(4 * 3600 + 12 * 60 + 30)
-        #expect(UsageMath.resetText(for: reset, now: now, timeZone: .gmt) == "Reset in 4h 12m, at 17:59")
-        #expect(UsageMath.resetText(for: now.addingTimeInterval(2 * 3600), now: now, timeZone: .gmt) == "Reset in 2h, at 15:46")
-        #expect(UsageMath.resetText(for: now.addingTimeInterval(45 * 60), now: now, timeZone: .gmt) == "Reset in 45m, at 14:31")
-        #expect(UsageMath.resetText(for: now.addingTimeInterval(-5), now: now, timeZone: .gmt) == "Reset now")
+        #expect(UsageMath.resetText(for: now.addingTimeInterval(4 * 3600 + 12 * 60 + 30), now: now) == "4:12:30")
+        #expect(UsageMath.resetText(for: now.addingTimeInterval(45 * 60), now: now) == "0:45:00")
+        #expect(UsageMath.resetText(for: now.addingTimeInterval(-5), now: now) == "0:00:00")
     }
 
-    @Test func resetTextUsesRelativeWordingFromSixHours() {
+    @Test func resetTextRoundsUpToFullHourWhenAsked() {
         let now = Date(timeIntervalSince1970: 1_000_000)
 
-        #expect(UsageMath.resetText(for: now.addingTimeInterval(7 * 3600), now: now, timeZone: .gmt) == "Reset in 7 hours, at 20:46")
-        #expect(UsageMath.resetText(for: now.addingTimeInterval(3 * 86400), now: now, timeZone: .gmt) == "Reset in 3 days")
+        #expect(UsageMath.resetText(for: now.addingTimeInterval(5 * 3600 - 1), now: now, roundingUpToHour: true) == "5:00:00")
+        #expect(UsageMath.resetText(for: now.addingTimeInterval(4 * 3600 + 1), now: now, roundingUpToHour: true) == "5:00:00")
+    }
+
+    @Test func resetTextShowsDaysFromOneDay() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+
+        #expect(UsageMath.resetText(for: now.addingTimeInterval(86400 + 3600), now: now) == "1 day")
+        #expect(UsageMath.resetText(for: now.addingTimeInterval(3 * 86400), now: now) == "3 days")
     }
 
     @Test func availableUsagePoolsListOnlyPoolsWithData() {
