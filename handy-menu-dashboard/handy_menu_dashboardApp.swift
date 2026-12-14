@@ -94,16 +94,17 @@ struct MenuBarLabel: View {
             HStack(alignment: .center, spacing: 4) {
                 ForEach(columns.indices, id: \.self) { columnIndex in
                     let column = columns[columnIndex]
+                    let extraBorderHeight = maximumRowCount > 1 && column.count == 1 ? borderWidth / 2 : 0
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(column.indices, id: \.self) { rowIndex in
                             let line = column[rowIndex]
                             let position = MenuBarBoxPosition.position(rowIndex: rowIndex, rowCount: column.count)
                             Text(line.text)
                                 .padding(.horizontal, horizontalPadding)
-                                .padding(.top, position.hasTopBorder ? borderWidth : 0)
-                                .padding(.bottom, position.hasBottomBorder ? borderWidth : 0)
+                                .padding(.top, position.hasTopBorder ? borderWidth : borderWidth / 2)
+                                .padding(.bottom, position.hasBottomBorder ? borderWidth : borderWidth / 2)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: boxHeight)
+                                .frame(height: boxHeight + extraBorderHeight)
                                 .overlay {
                                     MenuBarBoxBorder(
                                         position: position,
@@ -114,6 +115,7 @@ struct MenuBarLabel: View {
                                         line.color,
                                         style: StrokeStyle(lineWidth: borderWidth, lineCap: .butt, lineJoin: .round)
                                     )
+                                    .clipped()
                                 }
                         }
                     }
@@ -203,15 +205,11 @@ struct MenuBarBoxBorder: Shape {
                 clockwise: false
             )
             path.addLine(to: CGPoint(x: maxX, y: rect.maxY))
+            path.closeSubpath()
             return path
 
         case .middle:
-            var path = Path()
-            path.move(to: CGPoint(x: minX, y: rect.minY))
-            path.addLine(to: CGPoint(x: minX, y: rect.maxY))
-            path.move(to: CGPoint(x: maxX, y: rect.minY))
-            path.addLine(to: CGPoint(x: maxX, y: rect.maxY))
-            return path
+            return Path(CGRect(x: minX, y: rect.minY, width: maxX - minX, height: rect.height))
 
         case .bottom:
             var path = Path()
@@ -233,6 +231,7 @@ struct MenuBarBoxBorder: Shape {
                 clockwise: true
             )
             path.addLine(to: CGPoint(x: maxX, y: rect.minY))
+            path.closeSubpath()
             return path
         }
     }
