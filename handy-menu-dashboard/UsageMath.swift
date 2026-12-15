@@ -24,6 +24,11 @@ enum UsageMath {
         return 100 - percentUsed(used: used, limit: limit)
     }
 
+    static func isResetIdle(percentUsed: Double, remaining: TimeInterval, previousRemaining: TimeInterval?) -> Bool {
+        guard percentUsed <= 0, let previousRemaining else { return false }
+        return abs(remaining - previousRemaining) < 5
+    }
+
     static func resetText(for date: Date, now: Date = Date(), roundingUpToHour: Bool = false) -> String {
         var seconds = Int(date.timeIntervalSince(now))
         if roundingUpToHour, seconds > 0 {

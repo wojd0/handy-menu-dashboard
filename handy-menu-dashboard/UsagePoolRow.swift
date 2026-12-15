@@ -8,8 +8,8 @@ struct UsagePoolRow: View {
     var resetsAt: Date?
     var pace: UsagePace?
 
-    @State private var baseline: (remaining: TimeInterval, observedAt: Date)?
-    @State private var hasNotStarted = false
+    @State private var previousRemaining: TimeInterval?
+    @State private var isIdle = false
 
     var body: some View {
         let isOverLimit = UsageMath.isOverLimit(percentUsed: percent)
@@ -45,7 +45,7 @@ struct UsagePoolRow: View {
             if let resetsAt {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Label(
-                        UsageMath.resetText(for: resetsAt, now: context.date, roundingUpToHour: hasNotStarted),
+                        UsageMath.resetText(for: resetsAt, now: context.date, roundingUpToHour: isIdle && percent <= 0),
                         systemImage: "arrow.clockwise"
                     )
                     .font(.body)
@@ -56,16 +56,13 @@ struct UsagePoolRow: View {
         }
         .onChange(of: resetsAt, initial: true) { _, newValue in
             guard let newValue else {
-                baseline = nil
-                hasNotStarted = false
+                previousRemaining = nil
+                isIdle = false
                 return
             }
-            let now = Date()
-            let remaining = newValue.timeIntervalSince(now)
-            if let baseline {
-                hasNotStarted = abs(remaining - baseline.remaining) < 5
-            }
-            baseline = (remaining, now)
+            let remaining = newValue.timeIntervalSinceNow
+            isIdle = UsageMath.isResetIdle(percentUsed: percent, remaining: remaining, previousRemaining: previousRemaining)
+            previousRemaining = remaining
         }
     }
 }

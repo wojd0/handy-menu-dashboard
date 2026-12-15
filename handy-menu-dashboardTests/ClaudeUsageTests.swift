@@ -438,6 +438,13 @@ extension ClaudeUsageTests {
         #expect(UsageMath.resetText(for: now.addingTimeInterval(4 * 3600 + 1), now: now, roundingUpToHour: true) == "5:00:00")
     }
 
+    @Test func resetIsIdleOnlyWithoutUsageAndWithAMovingResetTime() {
+        #expect(UsageMath.isResetIdle(percentUsed: 0, remaining: 5 * 3600, previousRemaining: 5 * 3600 - 2))
+        #expect(!UsageMath.isResetIdle(percentUsed: 0, remaining: 5 * 3600, previousRemaining: nil))
+        #expect(!UsageMath.isResetIdle(percentUsed: 0, remaining: 5 * 3600 - 180, previousRemaining: 5 * 3600))
+        #expect(!UsageMath.isResetIdle(percentUsed: 3, remaining: 5 * 3600, previousRemaining: 5 * 3600 - 2))
+    }
+
     @Test func resetTextShowsDaysFromOneDay() {
         let now = Date(timeIntervalSince1970: 1_000_000)
 
