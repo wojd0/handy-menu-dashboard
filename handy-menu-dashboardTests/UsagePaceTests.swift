@@ -101,6 +101,17 @@ struct UsagePaceTests {
         #expect(UsageProgressBar.fillWidth(percentage: 0, totalWidth: 0) == 0)
     }
 
+    @Test func paceMarkerContrastsWithTheColorUnderIt() {
+        let yellow = SRGB(red: 1, green: 0.8, blue: 0.4).luminance
+        let navy = SRGB(red: 0.1, green: 0.15, blue: 0.4).luminance
+
+        #expect(UsageProgressBar.markerTone(markerCenter: 50, fillWidth: 100, fillLuminance: yellow, isDarkMode: true) == .dark)
+        #expect(UsageProgressBar.markerTone(markerCenter: 50, fillWidth: 100, fillLuminance: navy, isDarkMode: false) == .light)
+        #expect(UsageProgressBar.markerTone(markerCenter: 150, fillWidth: 100, fillLuminance: yellow, isDarkMode: true) == .light)
+        #expect(UsageProgressBar.markerTone(markerCenter: 150, fillWidth: 100, fillLuminance: navy, isDarkMode: false) == .dark)
+        #expect(UsageProgressBar.markerTone(markerCenter: 100, fillWidth: 100, fillLuminance: yellow, isDarkMode: true) == .dark)
+    }
+
     @Test func claudeExposesSessionWeeklyAndCreditWindows() async throws {
         let keychain = InMemoryKeychainStore()
         keychain.saveString(key: .claudeCookies, value: "sessionKey=sk-test; lastActiveOrg=org-1")

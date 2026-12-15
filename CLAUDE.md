@@ -173,6 +173,7 @@ tick; Copilot, ChatGPT and Antigravity **discard** it. This is deliberate and pi
   group. Both pool cards use **UsagePoolRow**.
 - **UsageProgressBar** — Progress bar filled with the account color (minimum 1:1 width at 0%) with an optional
   pace marker bar and hover tooltip explaining the marker.
+  The marker is black or white, with a halo of the opposite tone. `markerTone` picks the tone from the color under the marker center.
 - **SettingsView** — One card for each registered account plus the General section. You can reorder only the
   connected cards (by `AccountID`). The unconnected cards come last, with no drag handle and no "Show in menu
   bar widget" toggle. Each card has a "Log In" button that opens `AccountLoginView` for its account. If the account is
